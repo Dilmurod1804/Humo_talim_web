@@ -424,7 +424,7 @@ def _build_payments_data(students_qs, req_month, status_filter='all', is_group_s
         is_free = not is_mahalla and _is_free_student(s, pay)
 
         grp = s.time_slot.group if s.time_slot else None
-        rate_val = s.payment_rate or 0
+        rate_val = s.payment_rate or (num_paid if not is_mahalla and not is_free else 0)
         total_rate_sum += rate_val
 
         pay_date_obj = (
@@ -450,7 +450,6 @@ def _build_payments_data(students_qs, req_month, status_filter='all', is_group_s
             debt_val = 0
             local_count += 1
             if num_paid > 0:
-                paid_count += 1
                 status_display = f"To'langan ({_fmt_money(num_paid)} so'm)"
             elif has_text_payment and raw_paid.lower() != 'mahalla':
                 status_display = f"Mahalla ({raw_paid})"
@@ -1296,6 +1295,49 @@ def admin_group_export_excel(request, group_id):
     return response
 
 
+
+def _build_provider_redirect_url(provider: str, amount_num: int, payment_request, student) -> str:
+    """Payme, Click yoki Uzum to'lov/kassa havolasini shakllantiradi."""
+    import base64
+    from urllib.parse import urlencode
+    prov = (provider or 'click').strip().lower()
+    amt_tiyin = max(100, int(amount_num or 0) * 100)
+    order_id = str(payment_request.uuid)
+
+    if prov == 'payme':
+        custom_url = getattr(settings, 'PAYME_CHECKOUT_URL', '').strip()
+        if custom_url:
+            return custom_url
+        merchant_id = getattr(settings, 'PAYME_MERCHANT_ID', '').strip()
+        if merchant_id:
+            payload = f"m={merchant_id};ac.order_id={order_id};a={amt_tiyin}"
+            b64 = base64.b64encode(payload.encode('utf-8')).decode('ascii')
+            return f"https://checkout.paycom.uz/{b64}"
+        return "https://checkout.paycom.uz/"
+
+    if prov == 'uzum':
+        custom_url = getattr(settings, 'UZUM_CHECKOUT_URL', '').strip()
+        if custom_url:
+            return custom_url
+        return "https://www.uzumbank.uz/"
+
+    custom_url = getattr(settings, 'CLICK_CHECKOUT_URL', '').strip()
+    if custom_url:
+        return custom_url
+    merchant_id = getattr(settings, 'CLICK_MERCHANT_ID', '').strip()
+    service_id = getattr(settings, 'CLICK_SERVICE_ID', '').strip()
+    if merchant_id and service_id:
+        params = urlencode({
+            'service_id': service_id,
+            'merchant_id': merchant_id,
+            'amount': int(amount_num or 0),
+            'transaction_param': order_id,
+            'return_url': payment_request.payment_url,
+        })
+        return f"https://my.click.uz/services/pay?{params}"
+    return "https://my.click.uz/"
+
+
 @csrf_exempt
 def public_student_payment(request, token):
     """
@@ -1381,47 +1423,33 @@ def public_student_payment(request, token):
     if request.method == 'POST':
         amount_raw = str(request.POST.get('amount') or request.POST.get('amount_paid') or '').strip()
         payment_type = request.POST.get('payment_type', 'click').strip().lower()
-        if payment_type not in ('payme', 'click', 'terminal', 'cash'):
+        if payment_type not in ('payme', 'click', 'uzum', 'terminal', 'cash'):
             payment_type = 'click'
 
         amount_num = _clean_amount(amount_raw)
         if amount_num <= 0:
             amount_num = due_amount if due_amount > 0 else rate_val
 
-        # 1. PaymentRequest holatini saqlash (status: submitted)
-        notes_text = f"Onlayn to'lov ({payment_type.upper()}): {amount_num} so'm. Chek kutilmoqda."
+        redirect_url = _build_provider_redirect_url(payment_type, amount_num, payment_request, student)
+        notes_text = f"Onlayn to'lovga yo'naltirildi ({payment_type.upper()}): {amount_num} so'm."
+
         payment_request.submitted_amount = amount_num
         payment_request.amount_paid = amount_num
-        payment_request.payment_type = payment_type
-        payment_request.status = 'submitted'
-        payment_request.submitted_at = timezone.now()
+        payment_request.payment_type = 'terminal' if payment_type == 'uzum' else payment_type
+        if payment_request.status != 'confirmed':
+            payment_request.status = 'pending'
         payment_request.receipt_note = notes_text
         payment_request.parent_phone = student.phone_1 or student.phone_2 or payment_request.parent_phone
         if not payment_request.group and group:
             payment_request.group = group
         payment_request.save()
 
-        # 2. MonthlyPayment holatini belgilash va saqlash
-        new_status = 'paid' if (not rate_val or amount_num >= rate_val) else 'partial'
-        mp, created = MonthlyPayment.objects.update_or_create(
-            student=student,
-            month=current_month,
-            defaults={
-                'amount_paid': str(amount_num),
-                'payment_type': payment_type,
-                'payment_date': today,
-                'status': new_status,
-                'notes': notes_text,
-            }
-        )
-
-        # 3. AuditLog ga qayd etish
         try:
             AuditLog.objects.create(
                 action_type='payment',
                 actor_name=f"Ota-ona ({student.first_name} {student.last_name})",
-                title=f"Onlayn to'lov topshirildi: {student.first_name} {student.last_name} ({_fmt_money(amount_num)} so'm)",
-                details=f"Guruh: {group.name if group else '-'}, Oy: {current_month}, Turi: {payment_type.upper()}, So'rov UUID: {payment_request.uuid}",
+                title=f"To'lov sahifasiga o'tildi ({payment_type.upper()}): {student.first_name} {student.last_name} ({_fmt_money(amount_num)} so'm)",
+                details=f"Guruh: {group.name if group else '-'}, Oy: {current_month}, Usul: {payment_type.upper()}, URL: {redirect_url}",
             )
         except Exception:
             pass
@@ -1429,46 +1457,17 @@ def public_student_payment(request, token):
         if is_ajax_req:
             return JsonResponse({
                 'success': True,
-                'status': 'submitted',
-                'payment_request_status': 'awaiting_receipt',
+                'status': payment_request.status,
+                'redirect_url': redirect_url,
                 'amount': amount_num,
                 'amount_formatted': _fmt_money(amount_num),
                 'payment_type': payment_type,
                 'telegram_receipt_url': telegram_url,
                 'telegram_url': telegram_url,
-                'message': "To'lov muvaffaqiyatli qabul qilindi!",
+                'message': f"{payment_type.upper()} to'lov sahifasiga yo'naltirilmoqda...",
             })
 
-        # Oddiy POST bo'lsa
-        context = {
-            'student': student,
-            'payment_request': payment_request,
-            'group': group,
-            'teacher': teacher,
-            'current_month': current_month,
-            'current_month_uz': curr_month_uz,
-            'rate_val': rate_val,
-            'rate_formatted': _fmt_money(rate_val),
-            'paid_amount': amount_num,
-            'paid_formatted': _fmt_money(amount_num),
-            'due_amount': max(0, rate_val - amount_num),
-            'due_amount_formatted': _fmt_money(max(0, rate_val - amount_num)),
-            'half_amount': max(1000, (due_amount or rate_val) // 2),
-            'status_code': new_status,
-            'status_label': "To'langan" if new_status == 'paid' else "Qisman to'langan",
-            'is_paid': new_status == 'paid',
-            'is_mahalla': is_mahalla,
-            'is_submitted': True,
-            'submitted_amount': amount_num,
-            'submitted_amount_formatted': _fmt_money(amount_num),
-            'submitted_type': payment_type,
-            'telegram_receipt_url': telegram_url,
-            'telegram_url': telegram_url,
-            'telegram_base': tg_base,
-            'center_name': getattr(settings, 'CENTER_NAME', "Humo Ta'lim o'quv markazi"),
-            'center_phone': getattr(settings, 'CENTER_PHONE', '+998 90 123 45 67'),
-        }
-        return render(request, 'public_payment.html', context)
+        return redirect(redirect_url)
 
     # ─────────────────────────────────────────────────────────────
     # GET: Sahifani yuklash

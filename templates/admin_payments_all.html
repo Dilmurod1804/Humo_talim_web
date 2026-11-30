@@ -457,13 +457,13 @@
                         <td>
                             <div class="d-flex align-items-center gap-2">
                                 {% if row.student.photo %}
-                                <img src="{{ row.student.photo.url }}" alt="Rasm"
-                                     class="student-avatar-thumb" style="width:34px;height:34px;border-radius:10px;object-fit:cover;">
-                                {% else %}
-                                <div class="student-avatar-thumb no-photo" style="width:34px;height:34px;border-radius:10px;background:rgba(99,102,241,0.1);display:flex;align-items:center;justify-content:center;color:#6366f1;font-weight:700;font-size:0.85rem;">
+                                <img src="{{ row.student.photo.url }}" alt=""
+                                     class="student-avatar-thumb" style="width:34px;height:34px;border-radius:10px;object-fit:cover;"
+                                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                {% endif %}
+                                <div class="student-avatar-thumb no-photo" style="width:34px;height:34px;border-radius:10px;background:rgba(99,102,241,0.1);display:{% if row.student.photo %}none{% else %}flex{% endif %};align-items:center;justify-content:center;color:#6366f1;font-weight:700;font-size:0.85rem;">
                                     {{ row.student.first_name|first }}{{ row.student.last_name|first }}
                                 </div>
-                                {% endif %}
                                 <div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                         <a href="{% url 'admin_student_edit' row.student_id %}?next={{ request.get_full_path|urlencode }}"
