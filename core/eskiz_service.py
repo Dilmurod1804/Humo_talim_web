@@ -315,6 +315,7 @@ send_sms = send_eskiz_sms
 def send_payment_reminders_to_paid_students(
     month_str: str | None = None,
     group_id: int | str | None = None,
+    branch_id: int | str | None = None,
     dry_run: bool = False,
     force: bool = False,
     sent_by=None,
@@ -361,6 +362,11 @@ def send_payment_reminders_to_paid_students(
         Q(student_type__iexact='mahalla') | Q(is_local=True)
     )
 
+    if branch_id and str(branch_id).isdigit():
+        paid_students_qs = paid_students_qs.filter(
+            Q(branch_id=int(branch_id)) | Q(branch__isnull=True, time_slot__group__branch_id=int(branch_id))
+        )
+
     if group_id and str(group_id).isdigit():
         paid_students_qs = paid_students_qs.filter(time_slot__group_id=int(group_id))
 
@@ -392,7 +398,8 @@ def send_payment_reminders_to_paid_students(
     if debtors_only:
         try:
             base_qs = get_active_students_qs(
-                group_id=int(group_id) if group_id and str(group_id).isdigit() else None
+                group_id=int(group_id) if group_id and str(group_id).isdigit() else None,
+                branch_id=int(branch_id) if branch_id and str(branch_id).isdigit() else None,
             ).filter(
                 student_type='paid',
                 is_local=False,
@@ -645,6 +652,7 @@ def send_test_payment_reminder(
     test_phone: str | None = None,
     custom_message: str | None = None,
     group_id: int | str | None = None,
+    branch_id: int | str | None = None,
 ) -> dict:
     """
     SINOV (TEST) SMS YUBORISH:
@@ -687,7 +695,7 @@ def send_test_payment_reminder(
             ).first()
 
         if not student:
-            student = Student.objects.filter(
+            base_test_qs = Student.objects.filter(
                 student_type='paid',
                 is_local=False,
                 is_active=True,
@@ -695,7 +703,12 @@ def send_test_payment_reminder(
                 left_date__isnull=True,
             ).exclude(
                 Q(student_type__iexact='mahalla') | Q(is_local=True)
-            ).first()
+            )
+            if branch_id and str(branch_id).isdigit():
+                base_test_qs = base_test_qs.filter(
+                    Q(branch_id=int(branch_id)) | Q(branch__isnull=True, time_slot__group__branch_id=int(branch_id))
+                )
+            student = base_test_qs.first()
 
         if not student:
             return {

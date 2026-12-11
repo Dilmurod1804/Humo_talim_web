@@ -43,6 +43,16 @@
                                    style="border:1.5px solid #e2e8f0;border-left:none;border-radius:0 10px 10px 0;">
                         </div>
                     </div>
+                    {% if is_admin and branches %}
+                    <div class="col-sm-6">
+                        <label class="form-label fw-semibold small text-dark"><i class="bi bi-building text-primary me-1"></i>Filial</label>
+                        <select name="branch_id" class="form-select">
+                            {% for br in branches %}
+                            <option value="{{ br.id }}" {% if teacher.branch_id == br.id %}selected{% endif %}>{{ br.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
                 </div>
 
                 <!-- ══════ STANDART UMUMIY ISH VAQTI (FALLBACK) ══════ -->

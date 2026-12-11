@@ -222,10 +222,24 @@
             </span>
         </div>
         
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
             <a href="{% url 'admin_student_create' ts.id %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
                 <i class="bi bi-person-plus-fill me-1"></i> O'quvchi qo'shish
             </a>
+
+            <!-- Dars soatini tahrirlash / birlashtirish -->
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 fw-semibold"
+                    onclick="openEditMergeTimeslotModal({{ ts.id }}, {{ group.id }}, '{{ ts.days|escapejs }}', '{{ ts.start_time|time:'H:i' }}', '{{ ts.end_time|time:'H:i' }}')"
+                    title="Dars vaqtini o'zgartirish yoki boshqa soatga birlashtirish">
+                <i class="bi bi-clock-history me-1 text-primary"></i><span class="d-none d-md-inline">Vaqtni tahrirlash</span>
+            </button>
+
+            <!-- Dars soatini boshqa o'qituvchiga o'tkazish -->
+            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2.5 fw-semibold"
+                    onclick="openTransferTimeslotTeacherModal({{ ts.id }}, {{ group.id }}, '{{ group.name|escapejs }}', '{{ group.subject_name|escapejs }}', '{{ ts.days|escapejs }}', '{{ ts.start_time|time:'H:i' }}', '{{ ts.end_time|time:'H:i' }}', {{ ts.active_students|length }})"
+                    title="Dars soati va undagi o'quvchilarni boshqa o'qituvchiga o'tkazish">
+                <i class="bi bi-person-lines-fill me-1"></i><span class="d-none d-md-inline">O'qituvchiga o'tkazish</span>
+            </button>
             
             <!-- Dars soatini o'chirish -->
             <form action="{% url 'admin_timeslot_delete' ts.id %}" method="post" style="display:inline;" onsubmit="return confirm('Ushbu dars soatini o\'chirmoqchimisiz?');">
@@ -237,11 +251,42 @@
         </div>
     </div>
 
+    <!-- Ommaviy o'quvchi ko'chirish paneli (1+ o'quvchi belgilanganda ko'rinadi) -->
+    <div id="bulkBar_{{ ts.id }}" class="px-3 px-md-4 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2"
+         style="display:none !important; background:rgba(99,102,241,0.08); border-bottom:1px solid rgba(99,102,241,0.2);">
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-primary rounded-pill px-3 py-1.5 fw-bold">
+                <i class="bi bi-check2-square me-1"></i><span id="bulkCount_{{ ts.id }}">0</span> ta o'quvchi tanlandi
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold"
+                    onclick="openBulkTransferGroup({{ ts.id }}, {{ group.id }})">
+                <i class="bi bi-arrow-left-right me-1"></i>Boshqa guruhga o'tkazish
+            </button>
+            <button type="button" class="btn btn-sm btn-warning text-dark rounded-pill px-3 fw-semibold"
+                    onclick="openBulkChangeTimeslot({{ ts.id }}, {{ group.id }})">
+                <i class="bi bi-clock-history me-1"></i>Dars soatini almashtirish
+            </button>
+            <button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5"
+                    onclick="clearBulkSelection({{ ts.id }})" title="Tanlovni bekor qilish">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+    </div>
+
     <div class="journal-wrapper">
         <table class="table journal-table mb-0">
             <thead>
                 <tr>
-                    <th class="student-name"><span class="text-muted opacity-75 me-1">#</span> F.I.O. (Tarif)</th>
+                    <th class="student-name">
+                        <div class="d-flex align-items-center gap-2">
+                            <input type="checkbox" class="form-check-input m-0" id="selectAllSlot_{{ ts.id }}"
+                                   onchange="toggleSelectAllInSlot({{ ts.id }}, this.checked)"
+                                   title="Ushbu dars soatidagi barcha faol o'quvchilarni tanlash" style="cursor:pointer;">
+                            <span><span class="text-muted opacity-75 me-1">#</span> F.I.O. (Tarif)</span>
+                        </div>
+                    </th>
                     <th class="joined-date-col text-center" title="Guruhga kelgan sana">
                         <i class="bi bi-calendar2-event me-1 text-primary"></i>Kelgan sana
                     </th>
@@ -263,6 +308,11 @@
                     <td class="student-name">
                         <div class="student-cell-inner d-flex align-items-center justify-content-between gap-2">
                             <div class="d-flex align-items-center gap-2" style="min-width:0; flex:1 1 auto;">
+                                <input type="checkbox" class="form-check-input m-0 student-bulk-cb flex-shrink-0"
+                                       data-ts-id="{{ ts.id }}" value="{{ student.id }}"
+                                       onchange="updateBulkSelectionBar({{ ts.id }})"
+                                       onclick="event.stopPropagation();"
+                                       title="Ommaviy ko'chirish uchun tanlash" style="cursor:pointer;">
                                 <span class="student-counter-badge">{{ forloop.counter }}</span>
                                 {% if student.photo %}
                                 <img src="{{ student.photo.url }}" alt="{{ student.first_name }} {{ student.last_name }}"
@@ -321,6 +371,9 @@
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="border:none;border-radius:12px;min-width:185px;">
                                     <li><a class="dropdown-item small" href="{% url 'admin_student_edit' student.id %}?next={{ request.path|urlencode }}"><i class="bi bi-pencil-square me-2 text-primary"></i>Tahrirlash</a></li>
                                     <li><a class="dropdown-item small" href="#" onclick="openInlineEdit({{ student.id }},'{{ student.first_name|escapejs }}','{{ student.last_name|escapejs }}','{{ student.age|default:'' }}','{{ student.phone_1|escapejs }}','{{ student.phone_2|default:''|escapejs }}','{{ student.joined_date|date:'Y-m-d'|default:'' }}');return false;"><i class="bi bi-lightning-charge-fill me-2 text-warning"></i>Tez tahrirlash</a></li>
+                                    <li><hr class="dropdown-divider my-1"></li>
+                                    <li><a class="dropdown-item small fw-semibold text-info" href="#" onclick="openTransferStudentModal([{{ student.id }}], '{{ student.first_name|escapejs }} {{ student.last_name|escapejs }}', {{ group.id }});return false;"><i class="bi bi-arrow-left-right me-2 text-info"></i>Boshqa guruhga o'tkazish</a></li>
+                                    <li><a class="dropdown-item small fw-semibold text-warning" href="#" onclick="openChangeStudentTimeslotModal({{ group.id }}, {{ ts.id }}, [{{ student.id }}], '{{ student.first_name|escapejs }} {{ student.last_name|escapejs }}');return false;"><i class="bi bi-clock-history me-2 text-warning"></i>Dars soatini almashtirish</a></li>
                                     <li><hr class="dropdown-divider my-1"></li>
                                     <li><a class="dropdown-item small fw-semibold text-primary" href="#" onclick="triggerPhotoUpload({{ student.id }});return false;"><i class="bi bi-camera-fill me-2 text-primary"></i>Rasmni almashtirish</a></li>
                                     {% if student.photo %}
@@ -556,9 +609,14 @@
             </div>
           </div>
         </div>
-        <div class="modal-footer border-0 pt-0">
-          <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor</button>
-          <button type="submit" class="btn text-white rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;"><i class="bi bi-save-fill me-1"></i>Saqlash</button>
+        <div class="modal-footer border-0 pt-0 d-flex justify-content-between align-items-center">
+          <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-semibold" onclick="transferFromInlineEdit()">
+            <i class="bi bi-arrow-left-right me-1"></i>Boshqa guruhga o'tkazish
+          </button>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor</button>
+            <button type="submit" class="btn text-white rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;"><i class="bi bi-save-fill me-1"></i>Saqlash</button>
+          </div>
         </div>
       </form>
     </div>
@@ -648,7 +706,10 @@
         }
     }
 
+    let _inlineEditCurrentStudent = { id: null, name: '' };
+
     function openInlineEdit(id, fn, ln, age, ph1, ph2, jd) {
+        _inlineEditCurrentStudent = { id: id, name: `${fn} ${ln}`.trim() };
         const form = document.getElementById('inlineEditForm');
         form.action = '/admin/student/' + id + '/edit/';
         document.getElementById('ie_first_name').value = fn;
@@ -662,6 +723,59 @@
             document.getElementById('ie_joined_date').value = jd || '';
         }
         new bootstrap.Modal(document.getElementById('inlineEditModal')).show();
+    }
+
+    function transferFromInlineEdit() {
+        if (!_inlineEditCurrentStudent.id) return;
+        const ieModal = bootstrap.Modal.getInstance(document.getElementById('inlineEditModal'));
+        if (ieModal) ieModal.hide();
+        openTransferStudentModal([_inlineEditCurrentStudent.id], _inlineEditCurrentStudent.name, {{ group.id }});
+    }
+
+    // ── OMMAVIY TANLASH (BULK SELECTION) ───────────────────
+    function getSelectedStudentIdsInSlot(tsId) {
+        return Array.from(document.querySelectorAll(`.student-bulk-cb[data-ts-id="${tsId}"]:checked`))
+            .map(cb => cb.value);
+    }
+
+    function updateBulkSelectionBar(tsId) {
+        const ids = getSelectedStudentIdsInSlot(tsId);
+        const bar = document.getElementById(`bulkBar_${tsId}`);
+        const cnt = document.getElementById(`bulkCount_${tsId}`);
+        if (cnt) cnt.textContent = ids.length;
+        if (bar) {
+            if (ids.length > 0) {
+                bar.style.removeProperty('display');
+                bar.style.display = 'flex';
+            } else {
+                bar.style.setProperty('display', 'none', 'important');
+            }
+        }
+    }
+
+    function toggleSelectAllInSlot(tsId, checked) {
+        document.querySelectorAll(`.student-bulk-cb[data-ts-id="${tsId}"]`).forEach(cb => {
+            cb.checked = checked;
+        });
+        updateBulkSelectionBar(tsId);
+    }
+
+    function clearBulkSelection(tsId) {
+        const selectAll = document.getElementById(`selectAllSlot_${tsId}`);
+        if (selectAll) selectAll.checked = false;
+        toggleSelectAllInSlot(tsId, false);
+    }
+
+    function openBulkTransferGroup(tsId, groupId) {
+        const ids = getSelectedStudentIdsInSlot(tsId);
+        if (!ids.length) return;
+        openTransferStudentModal(ids, `${ids.length} ta tanlangan o'quvchi`, groupId);
+    }
+
+    function openBulkChangeTimeslot(tsId, groupId) {
+        const ids = getSelectedStudentIdsInSlot(tsId);
+        if (!ids.length) return;
+        openChangeStudentTimeslotModal(groupId, tsId, ids, `${ids.length} ta tanlangan o'quvchi`);
     }
 
     // ── KELGAN SANA TAHRIRLASH (AJAX) ──────────────────────
@@ -810,5 +924,6 @@
 
 {% include '_change_group_teacher_modal.html' %}
 {% include '_sms_reminder_modal.html' %}
+{% include '_transfer_modals.html' %}
 
 {% endblock %}

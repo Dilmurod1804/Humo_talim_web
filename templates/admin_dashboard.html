@@ -34,9 +34,22 @@
 <!-- Page Header -->
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
     <div class="header-title-block">
-        <h2 class="text-white fw-black mb-1" style="letter-spacing:-1px; text-shadow:0 2px 10px rgba(0,0,0,0.2);">
-            <i class="bi bi-grid-1x2-fill me-2"></i>Boshqaruv Paneli
-        </h2>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h2 class="text-white fw-black mb-0" style="letter-spacing:-1px; text-shadow:0 2px 10px rgba(0,0,0,0.2);">
+                <i class="bi bi-grid-1x2-fill me-2"></i>Boshqaruv Paneli
+            </h2>
+            {% if active_branch %}
+            <span class="badge rounded-pill px-3 py-2 fw-bold shadow-sm"
+                  style="background:rgba(16,185,129,0.28); border:1px solid rgba(16,185,129,0.6); color:#fff; font-size:0.78rem;">
+                <i class="bi bi-building-fill me-1"></i>{{ active_branch.name }}
+            </span>
+            {% elif is_all_branches_mode %}
+            <span class="badge rounded-pill px-3 py-2 fw-bold shadow-sm"
+                  style="background:rgba(99,102,241,0.35); border:1px solid rgba(165,180,252,0.55); color:#fff; font-size:0.78rem;">
+                <i class="bi bi-globe2 me-1"></i>Barcha filiallar (Umumiy nazorat)
+            </span>
+            {% endif %}
+        </div>
         <p class="text-white mb-0" style="opacity:0.85;">Guruhlar, o'qituvchilar va o'quvchilarni boshqaring</p>
     </div>
 
@@ -72,6 +85,72 @@
         </a>
     </div>
 </div>
+
+<!-- ═══════════════════════ FILIALLAR KESIMIDA UMUMIY NAZORAT (FAQAT SUPERADMIN) ═══════════════════════ -->
+{% if is_all_branches_mode and branch_comparison %}
+<div class="glass-card p-3 p-md-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-black text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-buildings-fill text-primary"></i>
+                Filiallar kesimida umumiy taqqoslama ({{ comparison_month }})
+            </h5>
+            <small class="text-muted">Barcha faol filiallar bo'yicha o'quvchilar, tushum va qarzdorlik holati</small>
+        </div>
+        <a href="{% url 'admin_branches_list' %}" class="btn btn-sm btn-outline-primary rounded-pill fw-bold px-3">
+            <i class="bi bi-sliders me-1"></i> Filiallarni boshqarish
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:0.86rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Filial</th>
+                    <th class="text-center">Guruhlar</th>
+                    <th class="text-center">O'qituvchilar</th>
+                    <th class="text-center">Faol o'quvchilar</th>
+                    <th class="text-end">Oylik tushum</th>
+                    <th class="text-end">Qarzdorlik</th>
+                    <th class="text-end">Amal</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in branch_comparison %}
+                <tr>
+                    <td class="fw-bold text-dark">
+                        <i class="bi bi-building text-primary me-1"></i>{{ item.branch.name }}
+                    </td>
+                    <td class="text-center"><span class="badge bg-light text-dark border rounded-pill px-2">{{ item.groups_count }}</span></td>
+                    <td class="text-center"><span class="badge bg-light text-dark border rounded-pill px-2">{{ item.teachers_count }}</span></td>
+                    <td class="text-center"><span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2 fw-bold">{{ item.students_count }} ta</span></td>
+                    <td class="text-end fw-bold text-success">{{ item.revenue_formatted }} so'm</td>
+                    <td class="text-end fw-bold text-danger">{{ item.debt_formatted }} so'm</td>
+                    <td class="text-end">
+                        <a href="{% url 'admin_branch_switch' %}?branch={{ item.branch.id }}&next={% url 'admin_dashboard' %}"
+                           class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold" style="font-size:0.75rem;">
+                            Kirish <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            {% if branch_totals %}
+            <tfoot class="table-light fw-bold">
+                <tr>
+                    <td>JAMI ({{ branch_totals.branches_count }} ta filial)</td>
+                    <td class="text-center">{{ branch_totals.groups_count }}</td>
+                    <td class="text-center">{{ branch_totals.teachers_count }}</td>
+                    <td class="text-center">{{ branch_totals.students_count }} ta</td>
+                    <td class="text-end text-success">{{ branch_totals.revenue_formatted }} so'm</td>
+                    <td class="text-end text-danger">{{ branch_totals.debt_formatted }} so'm</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+{% endif %}
 
 <!-- ═══════════════════════ KENGAYTIRILGAN QIDIRUV (SEARCH BAR) ═══════════════════════ -->
 <div class="glass-card p-3 p-md-4 mb-4"
@@ -233,6 +312,13 @@
                                 class="btn btn-sm {% if not st.time_slot or not st.is_active %}btn-warning text-dark fw-bold{% else %}btn-outline-dark{% endif %} rounded-pill px-3">
                                 <i class="bi bi-pencil-square me-1"></i> {% if not st.time_slot %}Guruhga biriktirish{% else %}Tahrirlash{% endif %}
                             </a>
+                            {% if st.is_active %}
+                            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-semibold"
+                                onclick="openTransferStudentModal([{{ st.id }}], '{{ st.first_name|escapejs }} {{ st.last_name|escapejs }}', '{{ st.time_slot.group.id|default:'' }}')"
+                                title="Boshqa guruhga o'tkazish">
+                                <i class="bi bi-arrow-left-right me-1"></i> O'tkazish
+                            </button>
+                            {% endif %}
                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
                                 onclick="triggerPhotoUpload({{ st.id }})" title="Rasmni almashtirish">
                                 <i class="bi bi-camera-fill me-1 text-primary"></i> Rasm
@@ -1146,5 +1232,6 @@ async function saveTeacherScheduleModal(e) {
 
 {% include '_change_group_teacher_modal.html' %}
 {% include '_sms_reminder_modal.html' %}
+{% include '_transfer_modals.html' %}
 
 {% endblock %}

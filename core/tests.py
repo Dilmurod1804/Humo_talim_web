@@ -3448,6 +3448,650 @@ class StudentMahallaToggleTests(TestCase):
         self.assertTrue(self.student.is_mahalla)
 
 
+class MultiBranchIsolationTests(TestCase):
+    """Ko'p filiallilik (Multi-Branch) tizimi izolatsiya, sinxronizatsiya va ruxsat testlari."""
+
+    def setUp(self):
+        from core.models import Branch, PaymentRequest
+        self.Branch = Branch
+        self.PaymentRequest = PaymentRequest
+
+        self.curr_month = date.today().strftime('%Y-%m')
+        self.branch_a = Branch.objects.create(
+            name="Chilonzor filiali",
+            code="chilonzor",
+            address="Chilonzor 7-kvartal",
+            phone="+998901112233",
+            is_active=True,
+        )
+        self.branch_b = Branch.objects.create(
+            name="Yunusobod filiali",
+            code="yunusobod",
+            address="Yunusobod 11-kvartal",
+            phone="+998904445566",
+            is_active=True,
+        )
+
+        # Superadmin (barcha filiallarga kiradi)
+        self.admin_user = CustomUser.objects.create_superuser(
+            'super_branch_admin', 'admin@humo.uz', 'AdminPass123'
+        )
+        self.admin_user.role = 'admin'
+        self.admin_user.save(update_fields=['role'])
+
+        # Branch A menejeri (qat'iy Branch A ga biriktirilgan)
+        self.mgr_a_user = CustomUser.objects.create_user(
+            username='mgr_branch_a', password='MgrPass123', role='manager', branch=self.branch_a
+        )
+        self.mgr_a = Manager.objects.create(
+            user=self.mgr_a_user,
+            branch=self.branch_a,
+            first_name='Sardor',
+            last_name='Chilonzorov',
+            generated_login='mgr_branch_a',
+            generated_password='MgrPass123',
+        )
+
+        # O'qituvchilar
+        self.teacher_a_user = CustomUser.objects.create_user(
+            username='t_branch_a', password='TPass123', role='teacher', branch=self.branch_a
+        )
+        self.teacher_a = Teacher.objects.create(
+            user=self.teacher_a_user,
+            branch=self.branch_a,
+            first_name='Aziza',
+            last_name='Karimova',
+            generated_login='t_branch_a',
+            generated_password='TPass123',
+        )
+        self.teacher_b_user = CustomUser.objects.create_user(
+            username='t_branch_b', password='TPass123', role='teacher', branch=self.branch_b
+        )
+        self.teacher_b = Teacher.objects.create(
+            user=self.teacher_b_user,
+            branch=self.branch_b,
+            first_name='Dilshod',
+            last_name='Tursunov',
+            generated_login='t_branch_b',
+            generated_password='TPass123',
+        )
+
+        # Guruhlar va TimeSlotlar
+        self.group_a = Group.objects.create(
+            name='English Chilonzor', subject='Ingliz tili', teacher=self.teacher_a, branch=self.branch_a
+        )
+        self.ts_a = TimeSlot.objects.create(
+            group=self.group_a, days='Dushanba, Chorshanba, Juma', start_time='09:00', end_time='11:00'
+        )
+        self.group_b = Group.objects.create(
+            name='Math Yunusobod', subject='Matematika', teacher=self.teacher_b, branch=self.branch_b
+        )
+        self.ts_b = TimeSlot.objects.create(
+            group=self.group_b, days='Seshanba, Payshanba, Shanba', start_time='14:00', end_time='16:00'
+        )
+
+        # O'quvchilar (branch bermasdan yaratamiz -> save() avtomatik guruh filialini oladi!)
+        self.student_a_paid = Student.objects.create(
+            first_name='Alisher',
+            last_name='Olimov',
+            phone_1='+998901001001',
+            time_slot=self.ts_a,
+            payment_rate=500000,
+        )
+        self.student_a_debtor = Student.objects.create(
+            first_name='Bobur',
+            last_name='Qodirov',
+            phone_1='+998901001002',
+            time_slot=self.ts_a,
+            payment_rate=400000,
+        )
+        self.student_b_paid = Student.objects.create(
+            first_name='Madina',
+            last_name='Sobirova',
+            phone_1='+998902002001',
+            time_slot=self.ts_b,
+            payment_rate=600000,
+        )
+        self.student_b_debtor = Student.objects.create(
+            first_name='Jasur',
+            last_name='Rakhimov',
+            phone_1='+998902002002',
+            time_slot=self.ts_b,
+            payment_rate=350000,
+        )
+
+        # To'lovlar (branch bermasdan yaratamiz -> save() avtomatik o'quvchi filialini oladi!)
+        self.pay_a = MonthlyPayment.objects.create(
+            student=self.student_a_paid,
+            month=self.curr_month,
+            amount_paid='500000',
+            payment_type='cash',
+            payment_date=date.today(),
+            status='paid',
+        )
+        self.pay_b = MonthlyPayment.objects.create(
+            student=self.student_b_paid,
+            month=self.curr_month,
+            amount_paid='600000',
+            payment_type='click',
+            payment_date=date.today(),
+            status='paid',
+        )
+
+        # Onlayn to'lov so'rovlari
+        self.pr_a = self.PaymentRequest.objects.create(
+            student=self.student_a_debtor,
+            month=self.curr_month,
+            amount=400000,
+            submitted_amount=400000,
+            status='submitted',
+        )
+        self.pr_b = self.PaymentRequest.objects.create(
+            student=self.student_b_debtor,
+            month=self.curr_month,
+            amount=350000,
+            submitted_amount=350000,
+            status='submitted',
+        )
+
+    def test_default_main_branch_created_by_data_migration(self):
+        """0035 data migratsiyasi 'Asosiy filial (Olmazor)' (code='main') filialini yaratgan bo'lishi kerak."""
+        main_br = self.Branch.objects.filter(code='main').first()
+        self.assertIsNotNone(main_br)
+        self.assertEqual(main_br.name, "Asosiy filial (Olmazor)")
+        self.assertTrue(main_br.is_active)
+
+    def test_model_branch_auto_synchronization(self):
+        """Student, MonthlyPayment va PaymentRequest saqlanganda filial avtomatik sinxronlashishi kerak."""
+        self.assertEqual(self.student_a_paid.branch_id, self.branch_a.id)
+        self.assertEqual(self.student_b_paid.branch_id, self.branch_b.id)
+        self.assertEqual(self.pay_a.branch_id, self.branch_a.id)
+        self.assertEqual(self.pay_b.branch_id, self.branch_b.id)
+        self.assertEqual(self.pr_a.branch_id, self.branch_a.id)
+        self.assertEqual(self.pr_b.branch_id, self.branch_b.id)
+
+        # O'quvchini B filial guruhiga ko'chirganda branch avtomatik B ga o'zgarishi kerak
+        self.student_a_debtor.time_slot = self.ts_b
+        self.student_a_debtor.save()
+        self.student_a_debtor.refresh_from_db()
+        self.assertEqual(self.student_a_debtor.branch_id, self.branch_b.id)
+
+    def test_payment_helpers_strict_branch_isolation(self):
+        """payment_views yordamchi funksiyalari filial bo'yicha 100% izolyatsiya va umumiy jamlashni bajarishi kerak."""
+        from core.payment_views import (
+            _build_payments_data,
+            filter_students_by_payment_status,
+            get_active_students_qs,
+            get_payment_type_aggregates,
+        )
+
+        # 1. Branch A
+        qs_a = get_active_students_qs(branch=self.branch_a)
+        ids_a = set(qs_a.values_list('id', flat=True))
+        self.assertEqual(ids_a, {self.student_a_paid.id, self.student_a_debtor.id})
+        self.assertNotIn(self.student_b_paid.id, ids_a)
+
+        rows_a, stats_a = _build_payments_data(qs_a, self.curr_month, branch=self.branch_a)
+        self.assertEqual(stats_a['total_students'], 2)
+        self.assertEqual(stats_a['paid_count'], 1)
+        self.assertEqual(stats_a['unpaid_count'], 1)
+        self.assertEqual(stats_a['debt_sum'], 400000)
+
+        unpaid_a = set(
+            filter_students_by_payment_status(
+                get_active_students_qs(), self.curr_month, status_filter='unpaid', branch=self.branch_a
+            ).values_list('id', flat=True)
+        )
+        self.assertEqual(unpaid_a, {self.student_a_debtor.id})
+
+        agg_a = get_payment_type_aggregates(month=self.curr_month, branch=self.branch_a)
+        self.assertEqual(agg_a['total_all'], 500000)
+        self.assertEqual(agg_a['total_cash'], 500000)
+        self.assertEqual(agg_a['total_click'], 0)
+
+        # 2. Branch B
+        agg_b = get_payment_type_aggregates(month=self.curr_month, branch=self.branch_b)
+        self.assertEqual(agg_b['total_all'], 600000)
+        self.assertEqual(agg_b['total_click'], 600000)
+        self.assertEqual(agg_b['total_cash'], 0)
+
+        # 3. Umumiy (branch=None) — ikkala filial to'g'ri jamlanishi kerak
+        agg_all = get_payment_type_aggregates(month=self.curr_month, branch=None)
+        self.assertEqual(agg_all['total_all'], 1100000)
+        self.assertEqual(agg_all['total_cash'], 500000)
+        self.assertEqual(agg_all['total_click'], 600000)
+
+        rows_all, stats_all = _build_payments_data(get_active_students_qs(), self.curr_month, branch=None)
+        self.assertEqual(stats_all['total_students'], 4)
+        self.assertEqual(stats_all['debt_sum'], 750000)
+
+    def test_admin_branch_switcher_and_excel_isolation(self):
+        """Superadmin filial tanlaganda barcha sahifalar va Excel eksport faqat tanlangan filialni ko'rsatishi kerak."""
+        import io
+        import openpyxl
+
+        self.client.force_login(self.admin_user)
+
+        # 1. Barcha filiallar rejimi (default)
+        resp_all = self.client.get(reverse('admin_dashboard') + '?branch=all')
+        self.assertEqual(resp_all.status_code, 200)
+        self.assertContains(resp_all, 'English Chilonzor')
+        self.assertContains(resp_all, 'Math Yunusobod')
+        self.assertIn('branch_comparison', resp_all.context)
+
+        # 2. Faqat Branch A ga o'tish
+        resp_sw = self.client.get(reverse('admin_branch_switch') + f'?branch={self.branch_a.id}&next=/admin/dashboard/')
+        self.assertEqual(resp_sw.status_code, 302)
+
+        resp_dash_a = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(resp_dash_a.status_code, 200)
+        self.assertContains(resp_dash_a, 'English Chilonzor')
+        self.assertNotContains(resp_dash_a, 'Math Yunusobod')
+
+        # To'lovlar sahifasida faqat Branch A
+        resp_pay_a = self.client.get(reverse('admin_payments_all'))
+        self.assertEqual(resp_pay_a.status_code, 200)
+        self.assertContains(resp_pay_a, 'Alisher')
+        self.assertNotContains(resp_pay_a, 'Madina')
+
+        # Onlayn to'lovlar monitoringida faqat Branch A
+        resp_mon_a = self.client.get(reverse('admin_payment_requests_monitoring'))
+        self.assertEqual(resp_mon_a.status_code, 200)
+        self.assertContains(resp_mon_a, 'Bobur')
+        self.assertNotContains(resp_mon_a, 'Jasur')
+
+        # Call center qarzdorlarida faqat Branch A
+        resp_cc_a = self.client.get(reverse('call_center_debtors'))
+        self.assertEqual(resp_cc_a.status_code, 200)
+        self.assertContains(resp_cc_a, 'Bobur')
+        self.assertNotContains(resp_cc_a, 'Jasur')
+
+        # Excel eksportda faqat Branch A o'quvchilari bo'lishi shart
+        resp_xls = self.client.get(reverse('export_payments_excel') + f'?month={self.curr_month}')
+        self.assertEqual(resp_xls.status_code, 200)
+        wb = openpyxl.load_workbook(io.BytesIO(resp_xls.content))
+        ws = wb.active
+        all_text = " ".join(str(cell.value or '') for row in ws.iter_rows() for cell in row)
+        self.assertIn('Alisher', all_text)
+        self.assertIn('Bobur', all_text)
+        self.assertNotIn('Madina', all_text)
+        self.assertNotIn('Jasur', all_text)
+
+    def test_branch_locked_manager_isolation_and_url_tampering_blocked(self):
+        """Filialga biriktirilgan menejer faqat o'z filialini ko'radi va boshqa filial URL lariga 403 oladi."""
+        self.client.force_login(self.mgr_a_user)
+
+        # O'z filiali sahifalarini ko'ra oladi
+        resp_dash = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(resp_dash.status_code, 200)
+        self.assertContains(resp_dash, 'English Chilonzor')
+        self.assertNotContains(resp_dash, 'Math Yunusobod')
+
+        resp_pay = self.client.get(reverse('admin_payments_all'))
+        self.assertEqual(resp_pay.status_code, 200)
+        self.assertContains(resp_pay, 'Alisher')
+        self.assertNotContains(resp_pay, 'Madina')
+
+        # URL orqali ?branch=<B> yoki ?branch=all berishga urinsa -> 403 Forbidden!
+        self.assertEqual(self.client.get(reverse('admin_dashboard') + f'?branch={self.branch_b.id}').status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin_dashboard') + '?branch=all').status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin_branch_switch') + f'?branch={self.branch_b.id}').status_code, 403)
+
+        # Boshqa filial guruhi, to'lovi, o'quvchisi va eksportiga to'g'ridan-to'g'ri ID bilan kirish -> 403!
+        self.assertEqual(self.client.get(reverse('admin_group_detail', args=[self.group_b.id])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin_group_payments', args=[self.group_b.id])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin_group_export_excel', args=[self.group_b.id])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin_student_edit', args=[self.student_b_paid.id])).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse('admin_payment_save'),
+                {'student_id': self.student_b_debtor.id, 'month': self.curr_month, 'amount': '350000'},
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            ).status_code,
+            403,
+        )
+        # Filiallar boshqaruvi faqat Superadmin uchun -> Menejer uchun 403!
+        self.assertEqual(self.client.get(reverse('admin_branches_list')).status_code, 403)
+
+    def test_admin_branches_crud_page(self):
+        """Admin /admin/branches/ sahifasida filial yaratishi, tahrirlashi va faolligini o'zgartirishi mumkin."""
+        self.client.force_login(self.admin_user)
+
+        resp_list = self.client.get(reverse('admin_branches_list'))
+        self.assertEqual(resp_list.status_code, 200)
+        self.assertContains(resp_list, 'Chilonzor filiali')
+        self.assertContains(resp_list, 'Yunusobod filiali')
+        cards_by_id = {c['branch'].id: c for c in resp_list.context['branch_cards']}
+        self.assertEqual(cards_by_id[self.branch_a.id]['students_count'], 2)
+        self.assertEqual(cards_by_id[self.branch_a.id]['revenue'], 500000)
+        self.assertEqual(cards_by_id[self.branch_a.id]['debt'], 400000)
+        self.assertEqual(cards_by_id[self.branch_b.id]['students_count'], 2)
+        self.assertEqual(cards_by_id[self.branch_b.id]['revenue'], 600000)
+        self.assertEqual(cards_by_id[self.branch_b.id]['debt'], 350000)
+        self.assertEqual(resp_list.context['totals']['revenue'], 1100000)
+        self.assertEqual(resp_list.context['totals']['debt'], 750000)
+
+        # Yangi filial yaratish
+        resp_create = self.client.post(reverse('admin_branch_create'), {
+            'name': 'Sergeli filiali',
+            'address': 'Sergeli 4-bekat',
+            'phone': '+998907778899',
+        })
+        self.assertEqual(resp_create.status_code, 302)
+        new_br = self.Branch.objects.filter(name='Sergeli filiali').first()
+        self.assertIsNotNone(new_br)
+        self.assertEqual(new_br.code, 'sergeli-filiali')
+
+        # Nofaol qilish
+        resp_toggle = self.client.post(reverse('admin_branch_toggle_active', args=[new_br.id]))
+        self.assertEqual(resp_toggle.status_code, 302)
+        new_br.refresh_from_db()
+        self.assertFalse(new_br.is_active)
+
+
+class GroupTimeslotAndStudentTransferTests(TestCase):
+    """
+    1. O'quvchini boshqa guruh/TimeSlot ga o'tkazish
+    2. O'quvchi(lar) dars soatini almashtirish hamda TimeSlot tahrirlash/birlashtirish
+    3. TimeSlot yoki butun guruhni boshqa o'qituvchiga o'tkazish
+    testlari (tranzaksiya, to'lov/davomat saqlanishi, dublikat va jadval to'qnashuvi tekshiruvi, AuditLog).
+    """
+
+    def setUp(self):
+        from core.models import AuditLog, Branch
+        self.AuditLog = AuditLog
+        self.Branch = Branch
+        self.today = date.today()
+        self.curr_month = self.today.strftime('%Y-%m')
+
+        self.branch_a = Branch.objects.create(name="Filial A", code="filial-a", is_active=True)
+        self.branch_b = Branch.objects.create(name="Filial B", code="filial-b", is_active=True)
+
+        self.admin_user = CustomUser.objects.create_superuser('tr_admin', 'tr@humo.uz', 'AdminPass123')
+        self.admin_user.role = 'admin'
+        self.admin_user.save(update_fields=['role'])
+
+        self.t1_user = CustomUser.objects.create_user(username='tr_t1', password='Pass123', role='teacher')
+        self.teacher_1 = Teacher.objects.create(
+            user=self.t1_user, branch=self.branch_a, first_name='Kamol', last_name='Ustozov',
+            generated_login='tr_t1', generated_password='Pass123',
+        )
+        self.t2_user = CustomUser.objects.create_user(username='tr_t2', password='Pass123', role='teacher')
+        self.teacher_2 = Teacher.objects.create(
+            user=self.t2_user, branch=self.branch_b, first_name='Nargiza', last_name='Aliyeva',
+            generated_login='tr_t2', generated_password='Pass123',
+        )
+
+        self.group_a = Group.objects.create(name='English A1', subject='English', teacher=self.teacher_1, branch=self.branch_a)
+        self.ts_a1 = TimeSlot.objects.create(group=self.group_a, days='Dushanba, Chorshanba, Juma', start_time='09:00', end_time='11:00')
+        self.ts_a2 = TimeSlot.objects.create(group=self.group_a, days='Seshanba, Payshanba, Shanba', start_time='14:00', end_time='16:00')
+
+        self.group_b = Group.objects.create(name='English B1', subject='English', teacher=self.teacher_2, branch=self.branch_b)
+        self.ts_b1 = TimeSlot.objects.create(group=self.group_b, days='Seshanba, Payshanba, Shanba', start_time='10:00', end_time='12:00')
+
+        self.joined_past = self.today - timedelta(days=20)
+        self.st1 = Student.objects.create(
+            first_name='Sardor', last_name='Bekov', phone_1='+998901231111',
+            time_slot=self.ts_a1, payment_rate=450000, joined_date=self.joined_past,
+        )
+        self.st2 = Student.objects.create(
+            first_name='Malika', last_name='Nazarova', phone_1='+998901232222',
+            time_slot=self.ts_a1, payment_rate=450000, joined_date=self.joined_past,
+        )
+        # Arxivlangan / nofaol o'quvchi (ko'chirilmasligi shart!)
+        self.st_archived = Student.objects.create(
+            first_name='Arxiv', last_name='Oquvchi', phone_1='+998901239999',
+            time_slot=self.ts_a1, is_active=False, left_date=self.today - timedelta(days=5),
+        )
+
+        # To'lov va davomat tarixi
+        self.pay_st1 = MonthlyPayment.objects.create(
+            student=self.st1, month=self.curr_month, amount_paid='450000',
+            payment_type='cash', payment_date=self.today, status='paid',
+        )
+        self.att_st1 = Attendance.objects.create(
+            student=self.st1, date=self.today, status='present',
+        )
+
+    def test_transfer_student_preserves_history_syncs_branch_and_blocks_duplicates(self):
+        """1. O'quvchini boshqa guruhga o'tkazish: to'lov/davomat/tarif saqlanadi, dublikat va arxiv bloklanadi."""
+        self.client.force_login(self.admin_user)
+
+        # Arxiv o'quvchi ID si ham birga yuborilsa faqat faol o'quvchi ko'chiriladi
+        resp = self.client.post(
+            reverse('admin_transfer_students'),
+            {
+                'student_ids': f'{self.st1.id},{self.st_archived.id}',
+                'target_timeslot_id': str(self.ts_b1.id),
+                'reason': 'Darajasi oshdi',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['status'], 'success')
+        self.assertEqual(data['moved_count'], 1)
+
+        self.st1.refresh_from_db()
+        self.st_archived.refresh_from_db()
+        self.assertEqual(self.st1.time_slot_id, self.ts_b1.id)
+        self.assertEqual(self.st1.branch_id, self.branch_b.id)
+        self.assertEqual(self.st1.joined_date, self.joined_past)
+        self.assertEqual(self.st1.payment_rate, 450000)
+
+        # Arxivlangan o'quvchiga tegilmagan
+        self.assertEqual(self.st_archived.time_slot_id, self.ts_a1.id)
+
+        # Oldingi to'lov va davomat to'liq saqlangan
+        self.assertTrue(MonthlyPayment.objects.filter(id=self.pay_st1.id, student=self.st1, amount_paid='450000').exists())
+        self.assertTrue(Attendance.objects.filter(id=self.att_st1.id, student=self.st1, status='present').exists())
+
+        # AuditLog yozilgan
+        log = self.AuditLog.objects.filter(action_type='system', title__icontains='Sardor Bekov').first()
+        self.assertIsNotNone(log)
+        self.assertIn('English A1', log.details)
+        self.assertIn('English B1', log.details)
+        self.assertIn('Darajasi oshdi', log.details)
+
+        # Dublikat himoyasi: Group A da aynan Sardor Bekov (+998901231111) yaratib Group B ga o'tkazishga urinish
+        dup_candidate = Student.objects.create(
+            first_name='Sardor', last_name='Bekov', phone_1='901231111',
+            time_slot=self.ts_a1, payment_rate=450000,
+        )
+        resp_dup = self.client.post(
+            reverse('admin_transfer_students'),
+            {'student_id': str(dup_candidate.id), 'target_timeslot_id': str(self.ts_b1.id)},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_dup.status_code, 400)
+        self.assertEqual(resp_dup.json()['status'], 'error')
+        dup_candidate.refresh_from_db()
+        self.assertEqual(dup_candidate.time_slot_id, self.ts_a1.id)
+
+    def test_change_students_timeslot_bulk_and_conflict_warning(self):
+        """2A. O'quvchilar dars soatini ommaviy almashtirish va yangi soat yaratishda to'qnashuv tekshiruvi."""
+        self.client.force_login(self.admin_user)
+
+        # Mavjud soatga (ts_a2) ommaviy o'tkazish
+        resp = self.client.post(
+            reverse('admin_change_students_timeslot', args=[self.group_a.id]),
+            {
+                'slot_mode': 'existing',
+                'student_ids': f'{self.st1.id},{self.st2.id}',
+                'target_timeslot_id': str(self.ts_a2.id),
+                'reason': 'Juft kunlarga otdi',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['status'], 'success')
+        self.assertEqual(resp.json()['moved_count'], 2)
+        self.st1.refresh_from_db()
+        self.st2.refresh_from_db()
+        self.assertEqual(self.st1.time_slot_id, self.ts_a2.id)
+        self.assertEqual(self.st2.time_slot_id, self.ts_a2.id)
+
+        # Yangi soat yaratib o'tkazish — teacher_1 ning ts_a1 (Dush 09:00-11:00) bilan to'qnashuvchi vaqt (10:00-12:00)
+        resp_conflict = self.client.post(
+            reverse('admin_change_students_timeslot', args=[self.group_a.id]),
+            {
+                'slot_mode': 'new',
+                'student_ids': str(self.st1.id),
+                'new_days': 'Dushanba, Chorshanba, Juma',
+                'new_start_time': '10:00',
+                'new_end_time': '12:00',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_conflict.status_code, 200)
+        self.assertEqual(resp_conflict.json()['status'], 'conflict')
+        self.assertTrue(resp_conflict.json()['conflicts'])
+
+        # To'qnashuvsiz yangi soat (Dush-Chor-Jum 16:00-18:00)
+        resp_new = self.client.post(
+            reverse('admin_change_students_timeslot', args=[self.group_a.id]),
+            {
+                'slot_mode': 'new',
+                'student_ids': str(self.st1.id),
+                'new_days': 'Dushanba, Chorshanba, Juma',
+                'new_start_time': '16:00',
+                'new_end_time': '18:00',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_new.status_code, 200)
+        self.assertEqual(resp_new.json()['status'], 'success')
+        self.st1.refresh_from_db()
+        self.assertEqual(self.st1.time_slot.start_time.strftime('%H:%M'), '16:00')
+
+    def test_timeslot_edit_and_merge_safely(self):
+        """2B. TimeSlot vaqtini tahrirlash va ikkita TimeSlot ni birlashtirish (yo'qotishsiz)."""
+        self.client.force_login(self.admin_user)
+
+        # 1. Edit: ts_a2 vaqtini 15:30-17:30 ga o'zgartirish
+        resp_edit = self.client.post(
+            reverse('admin_timeslot_update_or_merge', args=[self.ts_a2.id]),
+            {
+                'mode': 'edit',
+                'days': 'Seshanba, Payshanba, Shanba',
+                'start_time': '15:30',
+                'end_time': '17:30',
+                'reason': 'Jadval surildi',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_edit.status_code, 200)
+        self.assertEqual(resp_edit.json()['status'], 'success')
+        self.ts_a2.refresh_from_db()
+        self.assertEqual(self.ts_a2.start_time.strftime('%H:%M'), '15:30')
+
+        # 2. Merge: ts_a1 ni ts_a2 ga birlashtirish (ts_a1 da st_archived borligi sababli ts_a1 o'chmasdan st_archived saqlanishi kerak!)
+        resp_merge = self.client.post(
+            reverse('admin_timeslot_update_or_merge', args=[self.ts_a1.id]),
+            {
+                'mode': 'merge',
+                'merge_target_timeslot_id': str(self.ts_a2.id),
+                'delete_source': '1',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_merge.status_code, 200)
+        self.assertEqual(resp_merge.json()['status'], 'success')
+        self.assertEqual(resp_merge.json()['moved_count'], 2)
+
+        self.st1.refresh_from_db()
+        self.st2.refresh_from_db()
+        self.st_archived.refresh_from_db()
+        self.assertEqual(self.st1.time_slot_id, self.ts_a2.id)
+        self.assertEqual(self.st2.time_slot_id, self.ts_a2.id)
+        self.assertEqual(self.st_archived.time_slot_id, self.ts_a1.id)  # Arxivga tegilmadi!
+
+    def test_transfer_timeslot_to_another_teacher_existing_and_new_group(self):
+        """3. TimeSlot ni barcha faol o'quvchilari bilan boshqa o'qituvchiga o'tkazish + to'qnashuv tekshiruvi."""
+        self.client.force_login(self.admin_user)
+
+        # teacher_2 da ts_b1 (Sesh-Pay-Sha 10:00-12:00) bor.
+        # Shu vaqt bilan to'qnashuvchi ts_conflict yaratamiz va teacher_2 ga o'tkazishga urinamiz
+        ts_conflict = TimeSlot.objects.create(
+            group=self.group_a, days='Seshanba, Payshanba, Shanba', start_time='11:00', end_time='13:00'
+        )
+        resp_c = self.client.post(
+            reverse('admin_timeslot_transfer_teacher', args=[ts_conflict.id]),
+            {
+                'target_teacher_id': str(self.teacher_2.id),
+                'mode': 'existing_group',
+                'target_group_id': str(self.group_b.id),
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_c.status_code, 200)
+        self.assertEqual(resp_c.json()['status'], 'conflict')
+
+        # To'qnashuvsiz ts_a1 (Dush-Chor-Jum 09:00-11:00) ni teacher_2 ning YANGI guruhiga o'tkazish
+        resp_ok = self.client.post(
+            reverse('admin_timeslot_transfer_teacher', args=[self.ts_a1.id]),
+            {
+                'target_teacher_id': str(self.teacher_2.id),
+                'mode': 'new_group',
+                'new_group_name': 'English Morning Nargiza',
+                'new_group_subject': 'English',
+                'reason': 'Yuklama taqsimoti',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_ok.status_code, 200)
+        data_ok = resp_ok.json()
+        self.assertEqual(data_ok['status'], 'success')
+        self.assertEqual(data_ok['moved_count'], 2)
+
+        new_grp = Group.objects.get(id=data_ok['target_group_id'])
+        self.assertEqual(new_grp.teacher_id, self.teacher_2.id)
+        self.assertEqual(new_grp.name, 'English Morning Nargiza')
+
+        self.st1.refresh_from_db()
+        self.st2.refresh_from_db()
+        self.st_archived.refresh_from_db()
+        self.assertEqual(self.st1.time_slot.group_id, new_grp.id)
+        self.assertEqual(self.st2.time_slot.group_id, new_grp.id)
+        # Arxivlangan o'quvchi eski guruh/soatda qoldi!
+        self.assertEqual(self.st_archived.time_slot_id, self.ts_a1.id)
+        self.assertEqual(self.st_archived.time_slot.group_id, self.group_a.id)
+
+        # To'lov va davomat saqlangan
+        self.assertTrue(MonthlyPayment.objects.filter(id=self.pay_st1.id, student=self.st1).exists())
+        self.assertTrue(Attendance.objects.filter(id=self.att_st1.id, student=self.st1).exists())
+
+        # AuditLog yozilgan
+        log = self.AuditLog.objects.filter(
+            action_type='system', title__icontains="boshqa o'qituvchiga o'tkazildi"
+        ).first()
+        self.assertIsNotNone(log)
+        self.assertIn('Kamol Ustozov', log.details)
+        self.assertIn('Nargiza Aliyeva', log.details)
+        self.assertIn('2 ta', log.details)
+
+    def test_teacher_cannot_access_transfer_endpoints(self):
+        """Oddiy o'qituvchi o'tkazish endpointlariga ruxsatsiz kira olmasligi shart."""
+        self.client.force_login(self.t1_user)
+
+        resp1 = self.client.post(
+            reverse('admin_transfer_students'),
+            {'student_id': str(self.st1.id), 'target_timeslot_id': str(self.ts_b1.id)},
+        )
+        self.assertIn(resp1.status_code, (302, 403))
+
+        resp2 = self.client.post(
+            reverse('admin_timeslot_transfer_teacher', args=[self.ts_a1.id]),
+            {'target_teacher_id': str(self.teacher_2.id), 'mode': 'existing_group', 'target_group_id': str(self.group_b.id)},
+        )
+        self.assertIn(resp2.status_code, (302, 403))
+
+        self.st1.refresh_from_db()
+        self.assertEqual(self.st1.time_slot_id, self.ts_a1.id)
+
+
+
+
 
 
 

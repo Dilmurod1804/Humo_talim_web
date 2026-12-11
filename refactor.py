@@ -1,3 +1,4 @@
+аармрмт
 import re
 
 with open('e:/HUNO_TA\'LIM/core/views.py', 'r', encoding='utf-8') as f:

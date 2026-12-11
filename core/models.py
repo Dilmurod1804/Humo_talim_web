@@ -6,6 +6,24 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from .validators import validate_latin_only
 
+class Branch(models.Model):
+    """O'quv markazi filiali (Multi-Branch tizimi)."""
+    name = models.CharField(max_length=150, verbose_name="Filial nomi")
+    code = models.SlugField(max_length=50, unique=True, verbose_name="Filial kodi")
+    address = models.CharField(max_length=255, blank=True, default='', verbose_name="Manzil")
+    phone = models.CharField(max_length=30, blank=True, default='', verbose_name="Telefon")
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="Faol")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = "Filial"
+        verbose_name_plural = "Filiallar"
+
+    def __str__(self):
+        return self.name
+
+
 class CustomUser(AbstractUser):
     ROLE_CHOICES = (
         ('admin', 'Admin'),
@@ -15,6 +33,25 @@ class CustomUser(AbstractUser):
     )
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='parent')
     has_custom_credentials = models.BooleanField(default=False, help_text="Admin o'zi alohida login-parol yaratganmi?")
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='users',
+        verbose_name="Filial",
+        help_text="Menejer yoki o'qituvchi biriktirilgan filial (bo'sh bo'lsa markaziy)",
+    )
+
+    @property
+    def effective_branch(self):
+        """Foydalanuvchi tegishli bo'lgan filial (user.branch yoki staff_profile.branch)."""
+        if self.branch_id:
+            return self.branch
+        prof = self.staff_profile
+        if prof and getattr(prof, 'branch_id', None):
+            return prof.branch
+        return None
 
     @property
     def staff_profile(self):
@@ -111,6 +148,14 @@ def format_phone_tel(phone_str: str | None) -> str:
 
 class Teacher(models.Model):
     user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='teacher_profile')
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='teachers',
+        verbose_name="Filial",
+    )
     first_name = models.CharField(max_length=100, validators=[validate_latin_only])
     last_name = models.CharField(max_length=100, validators=[validate_latin_only])
     phone = models.CharField(max_length=20, blank=True, null=True)
@@ -227,6 +272,14 @@ class Teacher(models.Model):
         from core.attendance_service import evaluate_teacher_attendance_kpi
         return evaluate_teacher_attendance_kpi(self, year, month)
 
+    def save(self, *args, **kwargs):
+        if not self.branch_id and self.pk is None and self.user_id and getattr(self.user, 'branch_id', None):
+            self.branch_id = self.user.branch_id
+        super().save(*args, **kwargs)
+        if self.user_id and getattr(self.user, 'branch_id', None) != self.branch_id:
+            CustomUser.objects.filter(pk=self.user_id).update(branch_id=self.branch_id)
+            self.user.branch_id = self.branch_id
+
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
 
@@ -263,6 +316,14 @@ class TeacherSchedule(models.Model):
 
 class Manager(models.Model):
     user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='manager_profile')
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='managers',
+        verbose_name="Filial",
+    )
     first_name = models.CharField(max_length=100, validators=[validate_latin_only])
     last_name = models.CharField(max_length=100, validators=[validate_latin_only])
     phone = models.CharField(max_length=20, blank=True, null=True)
@@ -289,6 +350,14 @@ class Manager(models.Model):
     @property
     def role_title(self):
         return "Menejer"
+
+    def save(self, *args, **kwargs):
+        if not self.branch_id and self.pk is None and self.user_id and getattr(self.user, 'branch_id', None):
+            self.branch_id = self.user.branch_id
+        super().save(*args, **kwargs)
+        if self.user_id and getattr(self.user, 'branch_id', None) != self.branch_id:
+            CustomUser.objects.filter(pk=self.user_id).update(branch_id=self.branch_id)
+            self.user.branch_id = self.branch_id
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} (Menejer)"
@@ -371,6 +440,19 @@ class Group(models.Model):
     name = models.CharField(max_length=100, validators=[validate_latin_only]) # e.g., Ingliz tili
     subject = models.CharField(max_length=100, blank=True, default='', validators=[validate_latin_only], help_text="Fan nomi")
     teacher = models.ForeignKey(Teacher, on_delete=models.SET_NULL, null=True, related_name='groups')
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='groups',
+        verbose_name="Filial",
+    )
+
+    def save(self, *args, **kwargs):
+        if not self.branch_id and self.teacher_id and getattr(self.teacher, 'branch_id', None):
+            self.branch_id = self.teacher.branch_id
+        super().save(*args, **kwargs)
 
     @property
     def subject_name(self):
@@ -441,6 +523,14 @@ class Student(models.Model):
         help_text="To'lovli yoki Mahalla / Imtiyozli",
     )
     time_slot = models.ForeignKey(TimeSlot, on_delete=models.SET_NULL, null=True, related_name='students')
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='students',
+        verbose_name="Filial",
+    )
     joined_date = models.DateField(default=date.today, help_text="Guruhga qo'shilgan sana")
     is_active = models.BooleanField(default=True)
     is_deleted = models.BooleanField(default=False, db_index=True, help_text="Soft delete holati")
@@ -573,13 +663,22 @@ class Student(models.Model):
             elif not self.student_type:
                 self.student_type = self.STUDENT_TYPE_PAID
 
+        # Filialni guruhdan (time_slot.group.branch) avtomatik sinxronizatsiya qilish
+        if self.time_slot_id:
+            ts = getattr(self, 'time_slot', None)
+            grp = getattr(ts, 'group', None) if ts else None
+            if grp and grp.branch_id:
+                self.branch_id = grp.branch_id
+
         update_fields = kwargs.get('update_fields')
         if update_fields is not None:
             update_fields_set = set(update_fields)
             if 'is_local' in update_fields_set or 'student_type' in update_fields_set:
                 update_fields_set.add('is_local')
                 update_fields_set.add('student_type')
-                kwargs['update_fields'] = list(update_fields_set)
+            if 'time_slot' in update_fields_set or 'time_slot_id' in update_fields_set:
+                update_fields_set.add('branch')
+            kwargs['update_fields'] = list(update_fields_set)
 
         super().save(*args, **kwargs)
 
@@ -617,6 +716,14 @@ class DeletedStudent(models.Model):
     student_name = models.CharField(max_length=200)
     phones = models.CharField(max_length=100)
     group = models.ForeignKey('Group', on_delete=models.SET_NULL, null=True, blank=True, related_name='deleted_students', verbose_name="Guruh")
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='deleted_students',
+        verbose_name="Filial",
+    )
     group_name = models.CharField(max_length=100)
     reason = models.TextField(blank=True, default='')
     deleted_at = models.DateTimeField(auto_now_add=True)
@@ -640,12 +747,25 @@ class DeletedStudent(models.Model):
         """tel: havolasi uchun tozalangan 2-telefon raqami."""
         return format_phone_tel(self.phone_2)
 
+    def save(self, *args, **kwargs):
+        if not self.branch_id and self.group_id and getattr(self.group, 'branch_id', None):
+            self.branch_id = self.group.branch_id
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return self.student_name
 
 
 class TemporaryStudent(models.Model):
     """Vaqtinchalik ro'yxatga olingan o'quvchilar — hali guruhga biriktirilmagan."""
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='temp_students',
+        verbose_name="Filial",
+    )
     first_name = models.CharField(max_length=100, validators=[validate_latin_only])
     last_name = models.CharField(max_length=100, validators=[validate_latin_only])
     phone_1 = models.CharField(max_length=20)
@@ -686,6 +806,14 @@ class MonthlyPayment(models.Model):
         ('terminal', 'Terminal / Plastik karta'),
     )
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='monthly_payments')
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='monthly_payments',
+        verbose_name="Filial",
+    )
     month = models.CharField(max_length=7, help_text="Yil va Oy. Masalan: 2026-09")
     amount_paid = models.CharField(max_length=100, default='', help_text="To'lov summasi yoki izoh")
     payment_type = models.CharField(
@@ -703,6 +831,24 @@ class MonthlyPayment(models.Model):
 
     class Meta:
         unique_together = ('student', 'month')
+
+    def save(self, *args, **kwargs):
+        # Filialni o'quvchidan (yoki guruhidan) avtomatik sinxronizatsiya qilish
+        if self.student_id:
+            st = getattr(self, 'student', None)
+            if st:
+                target_branch_id = st.branch_id
+                if not target_branch_id and st.time_slot_id and getattr(st.time_slot, 'group', None):
+                    target_branch_id = st.time_slot.group.branch_id
+                if target_branch_id:
+                    self.branch_id = target_branch_id
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and self.branch_id:
+            uf = set(update_fields)
+            if 'student' in uf or 'student_id' in uf:
+                uf.add('branch')
+                kwargs['update_fields'] = list(uf)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.student} - {self.month} ({self.amount_paid})"
@@ -724,6 +870,14 @@ class PaymentRequest(models.Model):
     )
     uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, db_index=True)
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='payment_requests')
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='payment_requests',
+        verbose_name="Filial",
+    )
     group = models.ForeignKey(
         Group,
         on_delete=models.SET_NULL,
@@ -782,6 +936,17 @@ class PaymentRequest(models.Model):
         if not self.group and self.student and self.student.time_slot and self.student.time_slot.group:
             self.group = self.student.time_slot.group
 
+        # Filialni o'quvchi yoki guruhdan avtomatik sinxronizatsiya qilish
+        target_branch_id = None
+        if self.student_id and getattr(self, 'student', None):
+            target_branch_id = self.student.branch_id
+            if not target_branch_id and self.student.time_slot_id and getattr(self.student.time_slot, 'group', None):
+                target_branch_id = self.student.time_slot.group.branch_id
+        if not target_branch_id and self.group_id and getattr(self, 'group', None):
+            target_branch_id = self.group.branch_id
+        if target_branch_id:
+            self.branch_id = target_branch_id
+
         # submitted_amount va amount_paid ni sinxronlashtirish
         if self.submitted_amount and not self.amount_paid:
             self.amount_paid = self.submitted_amount
@@ -807,18 +972,27 @@ class PaymentRequest(models.Model):
         grp = student.time_slot.group if (student.time_slot and student.time_slot.group) else None
 
         obj = cls.objects.filter(student=student, month=month_str).first()
+        br = student.branch or (grp.branch if grp else None)
         if not obj:
             obj = cls.objects.create(
                 student=student,
+                branch=br,
                 group=grp,
                 month=month_str,
                 amount=rate,
                 parent_phone=phone,
                 status='pending',
             )
-        elif not obj.group and grp:
-            obj.group = grp
-            obj.save(update_fields=['group'])
+        else:
+            changed_fields = []
+            if not obj.group and grp:
+                obj.group = grp
+                changed_fields.append('group')
+            if not obj.branch_id and br:
+                obj.branch = br
+                changed_fields.append('branch')
+            if changed_fields:
+                obj.save(update_fields=changed_fields)
         return obj
 
 class Message(models.Model):
@@ -898,6 +1072,14 @@ class AuditLog(models.Model):
         ('system', 'Tizim Boshqaruvi'),
     )
     action_type = models.CharField(max_length=30, choices=ACTION_CHOICES)
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='audit_logs',
+        verbose_name="Filial",
+    )
     actor = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_actions')
     actor_name = models.CharField(max_length=150, blank=True, default='')
     title = models.CharField(max_length=255)
@@ -907,6 +1089,13 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+    def save(self, *args, **kwargs):
+        if not self.branch_id and self.actor_id and getattr(self, 'actor', None):
+            eff_b = self.actor.effective_branch
+            if eff_b:
+                self.branch_id = eff_b.id
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"[{self.get_action_type_display()}] {self.title} ({self.created_at.strftime('%Y-%m-%d %H:%M')})"

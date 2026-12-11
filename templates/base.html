@@ -162,8 +162,57 @@
             </a>
         </div>
 
-        <!-- Right: Admin / User Chip & Logout (and Burger Toggle on Mobile) -->
+        <!-- Right: Branch Switcher, Admin / User Chip & Logout (and Burger Toggle on Mobile) -->
         <div class="d-flex align-items-center gap-2 flex-nowrap ms-auto">
+            {% if can_switch_branch and all_branches %}
+            <div class="dropdown">
+                <button class="btn btn-sm rounded-pill px-3 dropdown-toggle d-inline-flex align-items-center gap-1 shadow-sm"
+                        type="button" id="branchSwitcherDropdown" data-bs-toggle="dropdown" aria-expanded="false"
+                        style="background:{% if active_branch %}linear-gradient(135deg, rgba(16,185,129,0.35), rgba(6,182,212,0.35)){% else %}rgba(99,102,241,0.32){% endif %}; border:1px solid {% if active_branch %}rgba(16,185,129,0.65){% else %}rgba(129,140,248,0.6){% endif %}; color:#fff; font-weight:600; font-size:.78rem; white-space:nowrap;">
+                    <i class="bi {% if active_branch %}bi-building-fill text-info{% else %}bi-globe2 text-warning{% endif %}"></i>
+                    <span class="d-none d-sm-inline">
+                        {% if active_branch %}{{ active_branch.name|truncatechars:22 }}{% else %}Barcha filiallar{% endif %}
+                    </span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2 mt-2" aria-labelledby="branchSwitcherDropdown" style="min-width: 260px; z-index: 1060;">
+                    <li class="px-2 py-1 text-muted small fw-bold text-uppercase" style="font-size:0.7rem; letter-spacing:0.5px;">
+                        <i class="bi bi-diagram-3 me-1"></i> Filialni tanlang
+                    </li>
+                    <li><hr class="dropdown-divider my-1"></li>
+                    <li>
+                        <a class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 {% if not active_branch %}active fw-bold{% endif %}"
+                           href="{% url 'admin_branch_switch' %}?branch=all&next={{ request.get_full_path|urlencode }}">
+                            <span><i class="bi bi-globe2 me-2"></i>Barcha filiallar (Umumiy)</span>
+                            {% if not active_branch %}<i class="bi bi-check-lg"></i>{% endif %}
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider my-1"></li>
+                    {% for br in all_branches %}
+                    <li>
+                        <a class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 {% if active_branch and active_branch.id == br.id %}active fw-bold{% endif %}"
+                           href="{% url 'admin_branch_switch' %}?branch={{ br.id }}&next={{ request.get_full_path|urlencode }}">
+                            <span><i class="bi bi-building me-2"></i>{{ br.name }}</span>
+                            {% if active_branch and active_branch.id == br.id %}<i class="bi bi-check-lg"></i>{% endif %}
+                        </a>
+                    </li>
+                    {% endfor %}
+                    <li><hr class="dropdown-divider my-1"></li>
+                    <li>
+                        <a class="dropdown-item rounded-3 text-primary fw-semibold py-2" href="{% url 'admin_branches_list' %}">
+                            <i class="bi bi-gear-fill me-2"></i>Filiallarni boshqarish
+                        </a>
+                    </li>
+                </ul>
+            </div>
+            {% elif locked_branch %}
+            <span class="user-chip d-inline-flex align-items-center gap-1 py-1 px-3"
+                  style="background:rgba(16,185,129,0.2); border-color:rgba(16,185,129,0.45);"
+                  title="Siz biriktirilgan filial: {{ locked_branch.name }}">
+                <i class="bi bi-building-fill text-success"></i>
+                <span class="d-none d-sm-inline fw-semibold" style="font-size:0.78rem;">{{ locked_branch.name|truncatechars:20 }}</span>
+            </span>
+            {% endif %}
+
             {% if is_admin %}
             <span class="user-chip d-inline-flex align-items-center gap-1 py-1 px-3">
                 <i class="bi bi-shield-lock-fill text-warning"></i>
@@ -228,7 +277,7 @@
                     {% endif %}
 
                     {% if is_admin or is_manager %}
-                        <a href="{% url 'admin_dashboard' %}" class="quick-nav-link {% if '/admin/' in request.path and '/temp-students' not in request.path and '/deleted-students' not in request.path and '/payments' not in request.path and '/face-id' not in request.path and '/salary' not in request.path and '/audit-logs' not in request.path and '/advances' not in request.path %}active{% endif %}">
+                        <a href="{% url 'admin_dashboard' %}" class="quick-nav-link {% if '/admin/' in request.path and '/branches' not in request.path and '/temp-students' not in request.path and '/deleted-students' not in request.path and '/payments' not in request.path and '/face-id' not in request.path and '/salary' not in request.path and '/audit-logs' not in request.path and '/advances' not in request.path %}active{% endif %}">
                             <i class="bi bi-grid-1x2-fill me-1"></i><span>Guruhlar & Xodimlar</span>
                         </a>
 
@@ -251,6 +300,10 @@
 
                     <!-- 3. FAQAT VA FAQAT ADMIN UCHUN RUXSAT ETILGAN BO'LIMLAR (Menejer va O'qituvchiga MUTLAQO KO'RINMAYDI) -->
                     {% if is_admin %}
+                        <a href="{% url 'admin_branches_list' %}" class="quick-nav-link {% if '/admin/branches' in request.path %}active{% endif %}" style="background:rgba(6,182,212,0.2); border-color:rgba(6,182,212,0.45);">
+                            <i class="bi bi-buildings-fill text-info me-1"></i><span>Filiallar</span>
+                        </a>
+
                         <a href="{% url 'admin_salary_report' %}" class="quick-nav-link {% if '/admin/salary' in request.path %}active{% endif %}" style="background:rgba(16,185,129,0.18); border-color:rgba(16,185,129,0.4);">
                             <i class="bi bi-cash-stack text-success me-1"></i><span>Oyliklar & Bonuslar</span>
                         </a>

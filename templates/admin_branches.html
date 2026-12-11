@@ -1,0 +1,258 @@
+{% extends 'base.html' %}
+{% block title %}Filiallar Boshqaruvi - HUMO Ta'lim{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+    <div>
+        <h2 class="text-white fw-black mb-1" style="letter-spacing:-0.8px; text-shadow:0 2px 10px rgba(0,0,0,0.2);">
+            <i class="bi bi-buildings-fill me-2"></i>Filiallar Boshqaruvi
+        </h2>
+        <p class="text-white mb-0" style="opacity:0.85;">
+            Barcha filiallarni markazlashgan holda boshqaring va moliyaviy ko'rsatkichlarni solishtiring
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form method="get" class="d-flex align-items-center gap-2">
+            <input type="month" name="month" value="{{ current_month }}" class="form-control form-control-sm rounded-pill px-3 fw-semibold"
+                   onchange="this.form.submit()" style="height:38px; border:none; box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+        </form>
+        <button type="button" class="btn btn-sm text-white fw-bold rounded-pill px-4 shadow-sm"
+                data-bs-toggle="modal" data-bs-target="#createBranchModal"
+                style="height:38px; background:linear-gradient(135deg,#10b981,#059669); border:none;">
+            <i class="bi bi-plus-circle-fill me-1"></i> Yangi Filial Qo'shish
+        </button>
+    </div>
+</div>
+
+<!-- Umumiy Markazlashgan Statistika -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 h-100">
+            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-buildings text-primary me-1"></i>Filiallar</div>
+            <div class="fs-4 fw-black text-dark">{{ totals.branches_count }} ta</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 h-100">
+            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-collection-fill text-indigo me-1"></i>Faol guruhlar</div>
+            <div class="fs-4 fw-black text-dark">{{ totals.groups_count }} ta</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 h-100">
+            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-person-workspace text-info me-1"></i>O'qituvchilar</div>
+            <div class="fs-4 fw-black text-dark">{{ totals.teachers_count }} ta</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 h-100">
+            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-people-fill text-warning me-1"></i>Faol o'quvchilar</div>
+            <div class="fs-4 fw-black text-dark">{{ totals.students_count }} ta</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 h-100">
+            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-cash-coin text-success me-1"></i>Oylik tushum</div>
+            <div class="fs-5 fw-black text-success">{{ totals.revenue_formatted }} <small class="fs-6">so'm</small></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 h-100">
+            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-exclamation-circle-fill text-danger me-1"></i>Umumiy qarzdorlik</div>
+            <div class="fs-5 fw-black text-danger">{{ totals.debt_formatted }} <small class="fs-6">so'm</small></div>
+        </div>
+    </div>
+</div>
+
+<!-- Filiallar Kartalari -->
+<div class="row g-4 mb-4">
+    {% for item in branch_cards %}
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between {% if not item.branch.is_active %}opacity-75{% endif %}"
+             style="border-top: 4px solid {% if item.branch.is_active %}#10b981{% else %}#94a3b8{% endif %};">
+            <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-black text-dark mb-1 d-flex align-items-center gap-2">
+                            <i class="bi bi-building-fill text-primary"></i>
+                            {{ item.branch.name }}
+                        </h5>
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <span class="badge bg-light text-secondary border rounded-pill">kod: {{ item.branch.code }}</span>
+                            {% if item.branch.is_active %}
+                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill">Faol</span>
+                            {% else %}
+                            <span class="badge bg-secondary bg-opacity-10 text-secondary border rounded-pill">Nofaol</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-sm btn-light rounded-3 border"
+                                data-bs-toggle="modal" data-bs-target="#editBranchModal{{ item.branch.id }}"
+                                title="Tahrirlash">
+                            <i class="bi bi-pencil-fill text-primary"></i>
+                        </button>
+                        <form method="post" action="{% url 'admin_branch_toggle_active' item.branch.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-light rounded-3 border"
+                                    title="{% if item.branch.is_active %}Nofaol qilish{% else %}Faollashtirish{% endif %}">
+                                <i class="bi {% if item.branch.is_active %}bi-pause-circle text-warning{% else %}bi-play-circle text-success{% endif %}"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                {% if item.branch.address or item.branch.phone %}
+                <div class="small text-muted mb-3">
+                    {% if item.branch.address %}
+                    <div><i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ item.branch.address }}</div>
+                    {% endif %}
+                    {% if item.branch.phone %}
+                    <div><i class="bi bi-telephone-fill text-success me-1"></i>{{ item.branch.phone }}</div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- Filial KPI ko'rsatkichlari -->
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <div class="p-2 rounded-3 bg-light text-center border">
+                            <div class="text-muted" style="font-size:0.7rem;">Guruhlar</div>
+                            <div class="fw-black text-dark fs-6">{{ item.groups_count }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded-3 bg-light text-center border">
+                            <div class="text-muted" style="font-size:0.7rem;">O'qituvchilar</div>
+                            <div class="fw-black text-dark fs-6">{{ item.teachers_count }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded-3 bg-light text-center border">
+                            <div class="text-muted" style="font-size:0.7rem;">O'quvchilar</div>
+                            <div class="fw-black text-primary fs-6">{{ item.students_count }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-3 mb-3" style="background:rgba(15,23,42,0.03); border:1px solid rgba(15,23,42,0.08);">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small text-muted fw-semibold">Tushum ({{ current_month }}):</span>
+                        <span class="fw-bold text-success">{{ item.revenue_formatted }} so'm</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small text-muted fw-semibold">Qarzdorlik ({{ item.unpaid_count }} ta):</span>
+                        <span class="fw-bold text-danger">{{ item.debt_formatted }} so'm</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="small text-muted fw-semibold">To'laganlar:</span>
+                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill">{{ item.paid_count }} ta</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <a href="{% url 'admin_branch_switch' %}?branch={{ item.branch.id }}&next={% url 'admin_dashboard' %}"
+                   class="btn btn-sm btn-primary flex-grow-1 rounded-3 fw-bold py-2"
+                   style="background:linear-gradient(135deg,#6366f1,#8b5cf6); border:none;">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Filialga kirish
+                </a>
+                <a href="{% url 'admin_branch_switch' %}?branch={{ item.branch.id }}&next={% url 'admin_payments_all' %}"
+                   class="btn btn-sm btn-outline-success rounded-3 fw-bold py-2 px-3" title="Filial to'lovlari">
+                    <i class="bi bi-wallet2"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Branch Modal -->
+    <div class="modal fade" id="editBranchModal{{ item.branch.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square text-primary me-2"></i>Filialni Tahrirlash</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="post" action="{% url 'admin_branch_edit' item.branch.id %}">
+                    {% csrf_token %}
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Filial nomi *</label>
+                            <input type="text" name="name" class="form-control" value="{{ item.branch.name }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Filial kodi (slug)</label>
+                            <input type="text" name="code" class="form-control" value="{{ item.branch.code }}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Manzil</label>
+                            <input type="text" name="address" class="form-control" value="{{ item.branch.address }}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Telefon raqami</label>
+                            <input type="text" name="phone" class="form-control" value="{{ item.branch.phone }}">
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="is_active" value="1" id="editActive{{ item.branch.id }}" {% if item.branch.is_active %}checked{% endif %}>
+                            <label class="form-check-label fw-semibold" for="editActive{{ item.branch.id }}">Filial faol holatda</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                        <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Bekor qilish</button>
+                        <button type="submit" class="btn btn-primary rounded-3 fw-bold px-4">Saqlash</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="glass-card p-5 text-center">
+            <i class="bi bi-buildings fs-1 text-muted d-block mb-2"></i>
+            <h5 class="fw-bold text-dark">Hozircha filiallar mavjud emas</h5>
+            <p class="text-muted small">Yuqoridagi "Yangi Filial Qo'shish" tugmasi orqali birinchi filialni yarating.</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Create Branch Modal -->
+<div class="modal fade" id="createBranchModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-building-add text-success me-2"></i>Yangi Filial Qo'shish</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'admin_branch_create' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Filial nomi *</label>
+                        <input type="text" name="name" class="form-control" placeholder="Masalan: Chilonzor filiali" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Filial kodi (ixtiyoriy, unikal slug)</label>
+                        <input type="text" name="code" class="form-control" placeholder="Masalan: chilonzor (bo'sh qolsa avtomatik yaratiladi)">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Manzil</label>
+                        <input type="text" name="address" class="form-control" placeholder="Masalan: Chilonzor tumani, 7-kvartal">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Telefon raqami</label>
+                        <input type="text" name="phone" class="form-control" placeholder="+998 90 123 45 67">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Bekor qilish</button>
+                    <button type="submit" class="btn btn-success rounded-3 fw-bold px-4">
+                        <i class="bi bi-check-lg me-1"></i>Yaratish
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

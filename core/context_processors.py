@@ -4,6 +4,8 @@ Shablonlarda Admin va Menejer rollarini aniqlash uchun global o'zgaruvchilar.
 """
 from django.conf import settings
 from .auth_views import is_admin_user, is_manager_user, is_teacher_user
+from .branch_utils import get_active_branch, get_user_locked_branch
+from .models import Branch
 
 
 def auth_roles(request):
@@ -12,6 +14,7 @@ def auth_roles(request):
     - is_admin: True faqat tizim administratori bo'lsa
     - is_manager: True faqat tizimga kirgan foydalanuvchi roli 'manager' bo'lsa
     - is_staff_manager_or_admin: True agar foydalanuvchi Admin yoki Menejer bo'lsa
+    - active_branch / all_branches / locked_branch / can_switch_branch: Ko'p filiallilik holati
     """
     if not request:
         return {
@@ -21,6 +24,11 @@ def auth_roles(request):
             'is_assigned_teacher': False,
             'is_unassigned_staff': False,
             'assigned_group': None,
+            'all_branches': [],
+            'active_branch': None,
+            'locked_branch': None,
+            'can_switch_branch': False,
+            'is_all_branches_mode': False,
             'test_sms_phone': getattr(settings, 'TEST_SMS_PHONE', '+998901234567'),
             'payment_base_url': getattr(settings, 'PAYMENT_BASE_URL', 'https://hummokids.uz'),
         }
@@ -44,6 +52,24 @@ def auth_roles(request):
             # Menejer operatsion boshqaruv huquqiga ega
             is_unassigned_staff = False
 
+    try:
+        locked_branch = get_user_locked_branch(request)
+        active_branch = get_active_branch(request)
+        if is_admin:
+            all_branches = list(Branch.objects.filter(is_active=True).order_by('id'))
+        elif locked_branch:
+            all_branches = [locked_branch]
+        elif is_manager:
+            all_branches = list(Branch.objects.filter(is_active=True).order_by('id'))
+        else:
+            all_branches = []
+    except Exception:
+        locked_branch = None
+        active_branch = None
+        all_branches = []
+
+    can_switch_branch = bool(is_admin)
+
     return {
         'is_admin': is_admin,
         'is_manager': is_manager,
@@ -51,6 +77,11 @@ def auth_roles(request):
         'is_assigned_teacher': is_assigned_teacher,
         'is_unassigned_staff': is_unassigned_staff,
         'assigned_group': assigned_group,
+        'all_branches': all_branches,
+        'active_branch': active_branch,
+        'locked_branch': locked_branch,
+        'can_switch_branch': can_switch_branch,
+        'is_all_branches_mode': bool(is_admin and active_branch is None),
         'test_sms_phone': getattr(settings, 'TEST_SMS_PHONE', '+998901234567'),
         'payment_base_url': getattr(settings, 'PAYMENT_BASE_URL', 'https://hummokids.uz'),
     }

@@ -21,6 +21,18 @@
 
             <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
+                {% if is_admin and branches %}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-dark"><i class="bi bi-building text-warning me-1"></i>Biriktirilgan filial</label>
+                    <select name="branch_id" class="form-select">
+                        <option value="">— Barcha filiallar (cheklovsiz) —</option>
+                        {% for br in branches %}
+                        <option value="{{ br.id }}" {% if manager.branch_id == br.id %}selected{% endif %}>{{ br.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
                 <div class="row mb-3">
                     <div class="col-sm-6 mb-3 mb-sm-0">
                         <label class="form-label fw-semibold small text-dark">Ism (Lotin) *</label>

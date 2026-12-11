@@ -12,7 +12,8 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .auth_views import manager_or_admin_required
+from .auth_views import manager_or_admin_required, render_403
+from .branch_utils import apply_branch_filter, enforce_branch_access, get_active_branch
 from .models import DebtorCallLog, Group, Student
 from .payment_views import (
     _build_payments_data,
@@ -30,18 +31,28 @@ def debtors_call_center(request):
     Asosiy to'lovlar paneli (admin_payments_all) bilan AYNAN BIR XIL hisob-kitob
     va filtrlash logikasidan (_build_payments_data) foydalanadi.
     """
+    active_branch = get_active_branch(request)
     req_month, year, mon = normalize_month_str(request.GET.get('month'))
     search_q = request.GET.get('q', '').strip()
     group_id = request.GET.get('group_id', '').strip()
     status_filter = (request.GET.get('status') or 'all').strip().lower()
 
-    # Guruhlar ro'yxati filtrlash uchun
-    groups = Group.objects.select_related('teacher').order_by('name')
+    if group_id and group_id.isdigit():
+        target_grp = Group.objects.filter(id=int(group_id)).first()
+        if target_grp and not enforce_branch_access(request, target_grp.branch_id):
+            return render_403(request, "Siz boshqa filial guruhining qarzdorlarini ko'ra olmaysiz!")
+
+    # Guruhlar ro'yxati filtrlash uchun (faqat faol filial bo'yicha)
+    groups = apply_branch_filter(
+        Group.objects.select_related('teacher', 'branch').order_by('name'),
+        branch=active_branch,
+    )
 
     # Faol to'lovli o'quvchilarni olish (mahalla / imtiyozli ORM darajasida chiqarib tashlanadi)
     students_qs = get_active_students_qs(
         group_id=int(group_id) if group_id.isdigit() else None,
         search_q=search_q,
+        branch=active_branch,
     ).filter(
         student_type='paid',
         is_local=False,
@@ -55,6 +66,7 @@ def debtors_call_center(request):
         req_month,
         status_filter='unpaid',
         is_group_specific=group_id.isdigit(),
+        branch=active_branch,
     )
 
     student_ids = [r['student_id'] for r in rows]
@@ -153,6 +165,8 @@ def update_debtor_call_status(request):
         return JsonResponse({'success': False, 'message': "Noto'g'ri qo'ng'iroq holati."}, status=400)
 
     student = get_object_or_404(Student, id=int(student_id))
+    if not enforce_branch_access(request, student.branch_id):
+        return JsonResponse({'success': False, 'message': "Boshqa filial o'quvchisi holatini o'zgartirish taqiqlangan!"}, status=403)
 
     call_log, created = DebtorCallLog.objects.get_or_create(
         student=student,
@@ -178,14 +192,15 @@ def update_debtor_call_status(request):
 
     msg = f"{student.first_name} {student.last_name} qo'ng'iroq holati: \"{status_display}\" deb belgilandi."
 
-    # Yangilangan hisoblagichlarni qaytarish (faqat to'lovli qarzdorlar)
-    base_active_qs = get_active_students_qs().filter(
+    # Yangilangan hisoblagichlarni qaytarish (faqat faol filialdagi to'lovli qarzdorlar)
+    active_branch = get_active_branch(request)
+    base_active_qs = get_active_students_qs(branch=active_branch).filter(
         student_type='paid',
         is_local=False,
     ).exclude(
         Q(student_type__iexact='mahalla') | Q(is_local=True)
     )
-    all_debtors, _ = _build_payments_data(base_active_qs, month_str, status_filter='unpaid')
+    all_debtors, _ = _build_payments_data(base_active_qs, month_str, status_filter='unpaid', branch=active_branch)
     debtor_ids = [d['student_id'] for d in all_debtors]
     logs = DebtorCallLog.objects.filter(student_id__in=debtor_ids, month=month_str)
     status_map = {l.student_id: l.status for l in logs}

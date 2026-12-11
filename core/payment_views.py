@@ -27,7 +27,8 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from .attendance_service import compute_student_attendance_stats
-from .auth_views import _admin_only, admin_required, is_admin_or_manager, is_manager_user
+from .auth_views import _admin_only, admin_required, is_admin_or_manager, is_manager_user, render_403
+from .branch_utils import apply_branch_filter, enforce_branch_access, get_active_branch
 from .models import (
     Attendance, AuditLog, DeletedStudent, Group, MonthlyPayment, Student, Teacher, TimeSlot
 )
@@ -224,11 +225,19 @@ def heal_student_group_links():
     _enforce_archive_exclusions()
 
 
-def get_active_students_qs(group=None, group_id=None, search_q: str = '', require_group: bool = True):
+def get_active_students_qs(
+    group=None,
+    group_id=None,
+    search_q: str = '',
+    require_group: bool = True,
+    branch=None,
+    branch_id=None,
+):
     """
     Faol (`is_active=True`), ketmagan (`left_date__isnull=True`), guruhga biriktirilgan
     (`time_slot__isnull=False`) va arxivda (`DeletedStudent`) bo'lmagan o'quvchilar QuerySet'i.
     Arxivdagi yoki o'chirilgan o'quvchilar to'lovlar, qarzdorlar va hisobotlarda MUTLAQO ko'rinmaydi.
+    branch / branch_id berilsa, faqat o'sha filial o'quvchilarini qaytaradi.
     """
     _enforce_archive_exclusions()
     deleted_subquery = DeletedStudent.objects.filter(student_id=OuterRef('pk'))
@@ -242,7 +251,14 @@ def get_active_students_qs(group=None, group_id=None, search_q: str = '', requir
             time_slot__isnull=False,
             time_slot__group__isnull=False,
         )
-        .select_related('time_slot__group__teacher', 'time_slot__group')
+        .select_related('time_slot__group__teacher', 'time_slot__group', 'time_slot__group__branch', 'branch')
+    )
+    qs = apply_branch_filter(
+        qs,
+        branch=branch,
+        branch_id=branch_id,
+        field_name='branch_id',
+        fallback_field='time_slot__group__branch_id',
     )
     if group is not None:
         qs = qs.filter(time_slot__group=group)
@@ -263,7 +279,13 @@ def get_active_students_qs(group=None, group_id=None, search_q: str = '', requir
     return qs
 
 
-def filter_students_by_payment_status(students_qs, req_month: str, status_filter: str = 'all'):
+def filter_students_by_payment_status(
+    students_qs,
+    req_month: str,
+    status_filter: str = 'all',
+    branch=None,
+    branch_id=None,
+):
     """
     Django ORM darajasida (`Exists` va `OuterRef` orqali) o'quvchilarni
     'paid' (to'laganlar), 'unpaid' (qarzdorlar) va 'local' (mahalla) bo'yicha filtrlash.
@@ -281,6 +303,13 @@ def filter_students_by_payment_status(students_qs, req_month: str, status_filter
     empty_values = ['', '0', '0.0', '0.00', '-', 'none', 'None', 'null', 'NULL']
     deleted_subquery = DeletedStudent.objects.filter(student_id=OuterRef('pk'))
 
+    students_qs = apply_branch_filter(
+        students_qs,
+        branch=branch,
+        branch_id=branch_id,
+        field_name='branch_id',
+        fallback_field='time_slot__group__branch_id',
+    )
     students_qs = students_qs.annotate(_is_deleted=Exists(deleted_subquery)).filter(
         _is_deleted=False,
         is_active=True,
@@ -357,7 +386,14 @@ def _fmt_money(val: int) -> str:
 # 2. TO'LOVLAR JADVALI VA STATISTIKA GENERATORI
 # ─────────────────────────────────────────────────────────────
 
-def _build_payments_data(students_qs, req_month, status_filter='all', is_group_specific=False):
+def _build_payments_data(
+    students_qs,
+    req_month,
+    status_filter='all',
+    is_group_specific=False,
+    branch=None,
+    branch_id=None,
+):
     """
     O'quvchilar va ularning to'lovlari bo'yicha jadval satrlari hamda moliyaviy statistikani qaytaradi.
     Qat'iy qoidalar:
@@ -376,6 +412,13 @@ def _build_payments_data(students_qs, req_month, status_filter='all', is_group_s
 
     _enforce_archive_exclusions()
     deleted_subquery = DeletedStudent.objects.filter(student_id=OuterRef('pk'))
+    students_qs = apply_branch_filter(
+        students_qs,
+        branch=branch,
+        branch_id=branch_id,
+        field_name='branch_id',
+        fallback_field='time_slot__group__branch_id',
+    )
     base_students_filter = students_qs.annotate(_is_deleted=Exists(deleted_subquery)).filter(
         _is_deleted=False,
         is_active=True,
@@ -394,7 +437,7 @@ def _build_payments_data(students_qs, req_month, status_filter='all', is_group_s
 
     students_list = list(
         base_students_filter
-        .select_related('time_slot__group__teacher', 'time_slot__group')
+        .select_related('time_slot__group__teacher', 'time_slot__group', 'time_slot__group__branch', 'branch')
         .distinct()
         .order_by('first_name', 'last_name', 'id')
     )
@@ -501,6 +544,7 @@ def _build_payments_data(students_qs, req_month, status_filter='all', is_group_s
             'group': grp,
             'group_name': grp.name if grp else "-",
             'group_id': grp.id if grp else None,
+            'branch_name': s.branch.name if getattr(s, 'branch', None) else (grp.branch.name if (grp and getattr(grp, 'branch', None)) else "-"),
             'subject_name': grp.subject_name if grp else "-",
             'teacher_name': str(grp.teacher) if (grp and grp.teacher) else "-",
             'joined_date': s.joined_date.strftime('%d.%m.%Y') if s.joined_date else "-",
@@ -618,7 +662,7 @@ def _build_payments_data(students_qs, req_month, status_filter='all', is_group_s
     return rows, stats
 
 
-def get_payment_type_aggregates(month=None, start_date=None, end_date=None):
+def get_payment_type_aggregates(month=None, start_date=None, end_date=None, branch=None, branch_id=None):
     """To'lov turlari (Naqd, Terminal, Payme, Click) bo'yicha faqat faol o'quvchilar tushumlarini qaytaradi."""
     _enforce_archive_exclusions()
     deleted_ids = DeletedStudent.objects.filter(student_id__isnull=False).values_list('student_id', flat=True)
@@ -628,6 +672,13 @@ def get_payment_type_aggregates(month=None, start_date=None, end_date=None):
         student__time_slot__isnull=False,
         student__time_slot__group__isnull=False,
     ).exclude(student_id__in=deleted_ids)
+    qs = apply_branch_filter(
+        qs,
+        branch=branch,
+        branch_id=branch_id,
+        field_name='branch_id',
+        fallback_field='student__branch_id',
+    )
     if month:
         norm_m, _, _ = normalize_month_str(month)
         qs = qs.filter(month=norm_m)
@@ -679,19 +730,28 @@ def get_payment_type_aggregates(month=None, start_date=None, end_date=None):
 
 @admin_required
 def admin_payments_all(request):
-    """Barcha guruhlar bo'yicha umumiy to'lovlar sahifasi."""
+    """Barcha guruhlar bo'yicha umumiy to'lovlar sahifasi (filial kesimida izolyatsiyalangan)."""
     if not is_admin_or_manager(request):
         return redirect('home')
 
+    active_branch = get_active_branch(request)
     req_month, _, _ = normalize_month_str(request.GET.get('month'))
     group_id = request.GET.get('group_id', '').strip()
     status_filter = (request.GET.get('status') or 'all').strip().lower()
     search_q = request.GET.get('q', '').strip()
 
-    groups = Group.objects.select_related('teacher').order_by('name')
-    students_qs = get_active_students_qs(group_id=group_id, search_q=search_q)
+    groups = apply_branch_filter(
+        Group.objects.select_related('teacher', 'branch').order_by('name'),
+        branch=active_branch,
+    )
+    if group_id and group_id.isdigit():
+        target_grp = Group.objects.filter(id=int(group_id)).first()
+        if target_grp and not enforce_branch_access(request, target_grp.branch_id):
+            return render_403(request, "Siz faqat o'zingizga biriktirilgan filial guruhlari to'lovlarini ko'ra olasiz!")
+
+    students_qs = get_active_students_qs(group_id=group_id, search_q=search_q, branch=active_branch)
     rows, stats = _build_payments_data(
-        students_qs, req_month, status_filter, is_group_specific=group_id.isdigit()
+        students_qs, req_month, status_filter, is_group_specific=group_id.isdigit(), branch=active_branch
     )
 
     return render(request, 'admin_payments_all.html', {
@@ -711,13 +771,18 @@ def admin_group_payments(request, group_id):
     if not is_admin_or_manager(request):
         return redirect('home')
 
-    group = get_object_or_404(Group.objects.select_related('teacher'), id=group_id)
+    group = get_object_or_404(Group.objects.select_related('teacher', 'branch'), id=group_id)
+    if not enforce_branch_access(request, group.branch_id):
+        return render_403(request, "Siz boshqa filial guruhining to'lovlar sahifasiga kira olmaysiz!")
+
     req_month, _, _ = normalize_month_str(request.GET.get('month'))
     status_filter = (request.GET.get('status') or 'all').strip().lower()
     search_q = request.GET.get('q', '').strip()
 
-    students_qs = get_active_students_qs(group=group, search_q=search_q)
-    rows, stats = _build_payments_data(students_qs, req_month, status_filter, is_group_specific=True)
+    students_qs = get_active_students_qs(group=group, search_q=search_q, branch=group.branch)
+    rows, stats = _build_payments_data(
+        students_qs, req_month, status_filter, is_group_specific=True, branch=group.branch
+    )
 
     return render(request, 'admin_group_payments.html', {
         'group': group,
@@ -760,6 +825,10 @@ def admin_payment_save(request):
     notes = request.POST.get('notes', '').strip()
 
     student = get_object_or_404(Student, id=student_id)
+    if not enforce_branch_access(request, student.branch_id):
+        if is_ajax:
+            return JsonResponse({'status': 'error', 'msg': "Boshqa filial o'quvchisi uchun to'lov kiritish taqiqlangan!"}, status=403)
+        return render_403(request, "Boshqa filial o'quvchisi uchun to'lov kiritish taqiqlangan!")
     amount_num = _clean_amount(amount_raw_str)
     has_text = _is_text_payment(amount_raw_str)
     is_mahalla_user = (
@@ -822,6 +891,7 @@ def admin_payment_save(request):
         grp_name = student.time_slot.group.name if (student.time_slot and student.time_slot.group) else '-'
         AuditLog.objects.create(
             action_type='payment',
+            branch=student.branch,
             actor=request.user if getattr(request, 'user', None) and request.user.is_authenticated else None,
             actor_name="Menejer" if is_manager_user(request) else "Direktor / Admin",
             title=f"To'lov qayd etildi: {student.first_name} {student.last_name} ({amount_to_save} - {mp.get_payment_type_display()})",
@@ -893,6 +963,8 @@ def admin_payment_delete(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
     mp = get_object_or_404(MonthlyPayment, id=id)
+    if not enforce_branch_access(request, mp.branch_id or (mp.student.branch_id if mp.student else None)):
+        return render_403(request, "Boshqa filial to'lovini o'chirish taqiqlangan!")
     if request.method in ('POST', 'GET'):
         student_name = str(mp.student)
         month = mp.month
@@ -909,10 +981,11 @@ def payment_mark(request):
 
 @admin_required
 def export_payments_excel(request):
-    """To'lovlar jadvalini professional Excel fayl (.xlsx) shaklida eksport qilish."""
+    """To'lovlar jadvalini professional Excel fayl (.xlsx) shaklida eksport qilish (filial bo'yicha izolyatsiyalangan)."""
     if not is_admin_or_manager(request):
         return redirect('home')
 
+    active_branch = get_active_branch(request)
     req_month, _, _ = normalize_month_str(request.GET.get('month'))
     group_id = request.GET.get('group_id', '').strip()
     status_filter = (request.GET.get('status') or 'all').strip().lower()
@@ -921,17 +994,28 @@ def export_payments_excel(request):
 
     is_grp = group_id.isdigit()
     if is_grp:
-        group = get_object_or_404(Group.objects.select_related('teacher'), id=int(group_id))
-        students_qs = get_active_students_qs(group=group)
+        group = get_object_or_404(Group.objects.select_related('teacher', 'branch'), id=int(group_id))
+        if not enforce_branch_access(request, group.branch_id):
+            return render_403(request, "Boshqa filial guruhini Excel ga eksport qilish taqiqlangan!")
+        students_qs = get_active_students_qs(group=group, branch=group.branch)
         base_title = f"Guruh To'lovlari — {group.name}"
         safe_name = "".join(c for c in group.name if c.isalnum() or c in (' ', '_', '-')).strip().replace(' ', '_')
         base_filename = f"Toluvlar_{safe_name}"
-        group_info = f"Fan: {group.subject_name} | O'qituvchi: {group.teacher or '—'}"
+        branch_lbl = f" | Filial: {group.branch.name}" if group.branch else ""
+        group_info = f"Fan: {group.subject_name} | O'qituvchi: {group.teacher or '—'}{branch_lbl}"
+        target_branch = group.branch
     else:
-        students_qs = get_active_students_qs()
-        base_title = "Barcha Guruhlar Umumiy To'lovlar Jadvali"
-        base_filename = "Humo_Umumiy_Toluvlar"
-        group_info = "Barcha guruhlar"
+        students_qs = get_active_students_qs(branch=active_branch)
+        if active_branch:
+            safe_br = "".join(c for c in active_branch.code if c.isalnum() or c in ('_', '-')).strip() or f"br{active_branch.id}"
+            base_title = f"{active_branch.name} — To'lovlar Jadvali"
+            base_filename = f"Humo_{safe_br}_Toluvlar"
+            group_info = f"Filial: {active_branch.name}"
+        else:
+            base_title = "Barcha Guruhlar Umumiy To'lovlar Jadvali"
+            base_filename = "Humo_Umumiy_Toluvlar"
+            group_info = "Barcha filiallar va guruhlar"
+        target_branch = active_branch
 
     status_meta = {
         'paid': ("To'liq To'laganlar", f"{base_filename}_Tolaganlar_{req_month}.xlsx"),
@@ -945,7 +1029,9 @@ def export_payments_excel(request):
     subtitle = f"{group_info} | Holat: {type_label} | Davr: {req_month} | Yuklangan: {date.today().strftime('%d.%m.%Y')}"
 
     filter_for_data = 'all' if status_filter == 'yearly' else status_filter
-    rows, stats = _build_payments_data(students_qs, req_month, status_filter=filter_for_data, is_group_specific=is_grp)
+    rows, stats = _build_payments_data(
+        students_qs, req_month, status_filter=filter_for_data, is_group_specific=is_grp, branch=target_branch
+    )
     excel_file = generate_payments_excel(rows, title=title, subtitle=subtitle, stats=stats)
 
     response = HttpResponse(
@@ -958,17 +1044,24 @@ def export_payments_excel(request):
 
 @admin_required
 def admin_export_excel(request):
-    """Admin: Barcha o'qituvchilar va ularga biriktirilgan guruhlar/o'quvchilar ro'yxatini yuklab berish."""
+    """Admin: Barcha o'qituvchilar va ularga biriktirilgan guruhlar/o'quvchilar ro'yxatini yuklab berish (filial bo'yicha izolyatsiyalangan)."""
     if not is_admin_or_manager(request):
         return redirect('home')
 
+    active_branch = get_active_branch(request)
     curr_month, req_year, req_mon = normalize_month_str(request.GET.get('month'))
     max_d = calendar.monthrange(req_year, req_mon)[1]
     month_end_date = date(req_year, req_mon, max_d)
-    payment_map = dict(MonthlyPayment.objects.filter(month=curr_month).values_list('student_id', 'amount_paid'))
+    mp_qs = apply_branch_filter(
+        MonthlyPayment.objects.filter(month=curr_month),
+        branch=active_branch,
+        field_name='branch_id',
+        fallback_field='student__branch_id',
+    )
+    payment_map = dict(mp_qs.values_list('student_id', 'amount_paid'))
 
     all_students = list(
-        get_active_students_qs()
+        get_active_students_qs(branch=active_branch)
         .filter(joined_date__lte=month_end_date)
         .order_by(
             'time_slot__group__teacher__first_name',
@@ -984,14 +1077,16 @@ def admin_export_excel(request):
     ws_all.title = "Barcha O'quvchilar"
     _populate_excel_sheet(ws_all, all_students, payment_map)
 
-    for t in Teacher.objects.order_by('first_name', 'last_name'):
+    teachers_qs = apply_branch_filter(Teacher.objects.order_by('first_name', 'last_name'), branch=active_branch)
+    for t in teachers_qs:
         t_students = [s for s in all_students if s.time_slot and s.time_slot.group and s.time_slot.group.teacher_id == t.id]
         if t_students:
             ws_t = wb.create_sheet(title=f"{t.first_name} {t.last_name}"[:30])
             _populate_excel_sheet(ws_t, t_students, payment_map)
 
+    br_suffix = f"_{active_branch.code}" if active_branch else ""
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    response['Content-Disposition'] = f'attachment; filename="HUMO_Oquvchilar_{curr_month}.xlsx"'
+    response['Content-Disposition'] = f'attachment; filename="HUMO_Oquvchilar{br_suffix}_{curr_month}.xlsx"'
     wb.save(response)
     return response
 
@@ -1282,6 +1377,8 @@ def admin_group_export_excel(request, group_id):
         return redirect('home')
 
     group = get_object_or_404(Group, id=group_id)
+    if not enforce_branch_access(request, group.branch_id):
+        return render_403(request, "Boshqa filial guruhining davomatini yuklab olish taqiqlangan!")
     curr_month, req_year, req_mon = normalize_month_str(request.GET.get('month'))
 
     wb = generate_group_attendance_excel(group, req_year, req_mon)
@@ -1530,17 +1627,24 @@ def admin_payment_requests_monitoring(request):
         messages.error(request, "Ushbu sahifaga kirish uchun ruxsat yo'q!")
         return redirect('home')
 
+    active_branch = get_active_branch(request)
     today = date.today()
     selected_month = request.GET.get('month', '').strip()
     selected_status = request.GET.get('status', '').strip()
     selected_group = request.GET.get('group_id', '').strip()
     search_q = request.GET.get('q', '').strip()
 
-    qs = PaymentRequest.objects.select_related(
-        'student__time_slot__group__teacher',
-        'group__teacher',
-        'confirmed_by'
-    ).order_by('-submitted_at', '-created_at')
+    qs = apply_branch_filter(
+        PaymentRequest.objects.select_related(
+            'student__time_slot__group__teacher',
+            'group__teacher',
+            'branch',
+            'confirmed_by',
+        ).order_by('-submitted_at', '-created_at'),
+        branch=active_branch,
+        field_name='branch_id',
+        fallback_field='student__branch_id',
+    )
 
     if selected_month:
         qs = qs.filter(month=selected_month)
@@ -1558,8 +1662,13 @@ def admin_payment_requests_monitoring(request):
             Q(uuid__icontains=search_q)
         )
 
-    # Statistika hisoblash
-    all_requests = PaymentRequest.objects.all()
+    # Statistika hisoblash (filial kesimida)
+    all_requests = apply_branch_filter(
+        PaymentRequest.objects.all(),
+        branch=active_branch,
+        field_name='branch_id',
+        fallback_field='student__branch_id',
+    )
     if selected_month:
         all_requests = all_requests.filter(month=selected_month)
 
@@ -1586,7 +1695,7 @@ def admin_payment_requests_monitoring(request):
         m_name = f"{get_month_name_uz(m_date.month)} {m_date.year}"
         months_list.append({'val': m_str, 'name': m_name})
 
-    groups = Group.objects.all().order_by('name')
+    groups = apply_branch_filter(Group.objects.all().order_by('name'), branch=active_branch)
 
     context = {
         'payment_requests': qs[:200],
@@ -1613,6 +1722,10 @@ def admin_confirm_payment_request(request, request_id):
         return JsonResponse({'status': 'error', 'message': "Ruxsat yo'q"}, status=403)
 
     pr = get_object_or_404(PaymentRequest, id=request_id)
+    if not enforce_branch_access(request, pr.branch_id or (pr.student.branch_id if pr.student else None)):
+        if _is_ajax(request):
+            return JsonResponse({'status': 'error', 'message': "Boshqa filial to'lov chekini tasdiqlash taqiqlangan!"}, status=403)
+        return render_403(request, "Boshqa filial to'lov chekini tasdiqlash taqiqlangan!")
     pr.status = 'confirmed'
     pr.confirmed_at = timezone.now()
     pr.confirmed_by = request.user
@@ -1657,6 +1770,10 @@ def admin_reject_payment_request(request, request_id):
         return JsonResponse({'status': 'error', 'message': "Ruxsat yo'q"}, status=403)
 
     pr = get_object_or_404(PaymentRequest, id=request_id)
+    if not enforce_branch_access(request, pr.branch_id or (pr.student.branch_id if pr.student else None)):
+        if _is_ajax(request):
+            return JsonResponse({'status': 'error', 'message': "Boshqa filial to'lov chekini rad etish taqiqlangan!"}, status=403)
+        return render_403(request, "Boshqa filial to'lov chekini rad etish taqiqlangan!")
     pr.status = 'rejected'
     pr.save(update_fields=['status'])
 
@@ -1695,6 +1812,7 @@ def admin_send_test_sms(request):
         if not month_str:
             month_str = date.today().strftime('%Y-%m')
 
+        active_branch = get_active_branch(request)
         from .eskiz_service import send_test_payment_reminder
         res = send_test_payment_reminder(
             student_id=student_id if student_id.isdigit() else None,
@@ -1702,6 +1820,7 @@ def admin_send_test_sms(request):
             sent_by=request.user,
             custom_message=custom_message or None,
             group_id=int(group_id) if group_id.isdigit() else None,
+            branch_id=active_branch.id if active_branch else None,
         )
 
         if res.get('success'):
@@ -1759,6 +1878,14 @@ def admin_send_payment_reminders(request):
         if not month_str:
             month_str = date.today().strftime('%Y-%m')
 
+        active_branch = get_active_branch(request)
+        if group_id and group_id.isdigit():
+            target_grp = Group.objects.filter(id=int(group_id)).first()
+            if target_grp and not enforce_branch_access(request, target_grp.branch_id):
+                if is_ajax_req:
+                    return JsonResponse({'success': False, 'status': 'error', 'message': "Boshqa filial guruhiga SMS yuborish taqiqlangan!"}, status=403)
+                return render_403(request, "Boshqa filial guruhiga SMS yuborish taqiqlangan!")
+
         from .eskiz_service import send_payment_reminders_to_paid_students, send_test_payment_reminder
 
         # 1. TEST REJIMI
@@ -1769,6 +1896,7 @@ def admin_send_payment_reminders(request):
                 sent_by=request.user,
                 custom_message=custom_message or None,
                 group_id=int(group_id) if group_id.isdigit() else None,
+                branch_id=active_branch.id if active_branch else None,
             )
             if res.get('success'):
                 msg = (
@@ -1794,6 +1922,7 @@ def admin_send_payment_reminders(request):
         summary = send_payment_reminders_to_paid_students(
             month_str=month_str,
             group_id=int(group_id) if group_id.isdigit() else None,
+            branch_id=active_branch.id if active_branch else None,
             dry_run=dry_run,
             force=force,
             sent_by=request.user,
@@ -1809,7 +1938,6 @@ def admin_send_payment_reminders(request):
 
         grp_obj = None
         if group_id and group_id.isdigit():
-            from .models import Group
             grp_obj = Group.objects.filter(id=int(group_id)).first()
         grp_prefix = f"\"{grp_obj.name}\" guruhi bo'yicha: " if grp_obj else ""
 

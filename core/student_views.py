@@ -15,10 +15,17 @@ from django.utils import timezone
 from .attendance_service import (
     calculate_student_monthly_attendance, compute_student_attendance_stats,
 )
-from .auth_views import _admin_only, admin_required, is_admin_or_manager
+from .auth_views import _admin_only, admin_required, is_admin_or_manager, is_admin_user, render_403
+from .branch_utils import (
+    apply_branch_filter,
+    enforce_branch_access,
+    get_active_branch,
+    get_user_locked_branch,
+    resolve_target_branch_for_create,
+)
 from .forms import TemporaryStudentForm
 from .models import (
-    Attendance, AuditLog, CustomUser, DeletedStudent, FaceIDLog, Group,
+    Attendance, AuditLog, Branch, CustomUser, DeletedStudent, FaceIDLog, Group,
     Manager, Message, Student, Teacher, TemporaryStudent, TimeSlot,
 )
 from .payment_views import (
@@ -42,6 +49,7 @@ def _archive_student_record(student: Student, reason: str, group_name: str | Non
         student_name=f"{student.first_name} {student.last_name}".strip(),
         phones=f"{student.phone_1}, {student.phone_2 or ''}".rstrip(', '),
         group=grp,
+        branch=student.branch or (grp.branch if grp else None),
         group_name=grp_name,
         reason=reason,
         first_name=student.first_name,
@@ -77,6 +85,7 @@ def admin_dashboard(request):
         return redirect('home')
 
     heal_student_group_links()
+    active_branch = get_active_branch(request)
     query = request.GET.get('q', '').strip()
     search_results = []
     if query:
@@ -84,18 +93,35 @@ def admin_dashboard(request):
         for w in query.split():
             q_filter |= Q(first_name__icontains=w) | Q(last_name__icontains=w)
         search_results = (
-            get_active_students_qs()
+            get_active_students_qs(branch=active_branch)
             .filter(q_filter)
             .prefetch_related('monthly_payments')
             .order_by('first_name', 'last_name')
         )
 
-    groups = Group.objects.select_related('teacher').prefetch_related('time_slots__students')
-    teachers = Teacher.objects.filter(is_active=True).prefetch_related('groups')
-    managers = Manager.objects.filter(is_active=True)
+    groups = apply_branch_filter(
+        Group.objects.select_related('teacher', 'branch').prefetch_related('time_slots__students'),
+        branch=active_branch,
+    )
+    teachers = apply_branch_filter(
+        Teacher.objects.filter(is_active=True).select_related('branch').prefetch_related('groups'),
+        branch=active_branch,
+    )
+    managers = apply_branch_filter(
+        Manager.objects.filter(is_active=True).select_related('branch'),
+        branch=active_branch,
+    )
+
+    face_logs_qs = FaceIDLog.objects.filter(date=date.today())
+    if active_branch:
+        face_logs_qs = face_logs_qs.filter(
+            Q(user__branch=active_branch)
+            | Q(user__teacher_profile__branch=active_branch)
+            | Q(user__manager_profile__branch=active_branch)
+        )
 
     # Bitta SQL aggregate so'rov orqali bugungi Face ID statistikasini olish
-    agg = FaceIDLog.objects.filter(date=date.today()).aggregate(
+    agg = face_logs_qs.aggregate(
         total_scans=Count('id'),
         on_time_count=Count('id', filter=Q(is_late=False)),
         late_count=Count('id', filter=Q(is_late=True)),
@@ -108,6 +134,28 @@ def admin_dashboard(request):
         'total_fines': agg['total_fines'] or 0,
     }
 
+    all_staff_qs = CustomUser.objects.filter(role__in=('manager', 'teacher'), is_active=True)
+    if active_branch:
+        all_staff_qs = all_staff_qs.filter(
+            Q(branch=active_branch)
+            | Q(teacher_profile__branch=active_branch)
+            | Q(manager_profile__branch=active_branch)
+        )
+
+    branch_comparison = []
+    branch_totals = None
+    comparison_month = date.today().strftime('%Y-%m')
+    if is_admin_user(request) and active_branch is None:
+        try:
+            from .branch_views import build_branches_stats_summary
+            branch_comparison, branch_totals, comparison_month = build_branches_stats_summary(
+                req_month=comparison_month,
+                include_inactive=False,
+            )
+        except Exception:
+            branch_comparison = []
+            branch_totals = None
+
     return render(request, 'admin_dashboard.html', {
         'groups': groups,
         'teachers': teachers,
@@ -115,8 +163,11 @@ def admin_dashboard(request):
         'face_stats': face_stats,
         'search_query': query,
         'search_results': search_results,
-        'all_staff_users': CustomUser.objects.filter(role__in=('manager', 'teacher'), is_active=True).order_by('first_name', 'last_name'),
+        'all_staff_users': all_staff_qs.order_by('first_name', 'last_name'),
         'today': date.today(),
+        'branch_comparison': branch_comparison,
+        'branch_totals': branch_totals,
+        'comparison_month': comparison_month,
     })
 
 
@@ -128,20 +179,42 @@ def admin_dashboard(request):
 def admin_group_create(request):
     if not is_admin_or_manager(request):
         return redirect('home')
-    teachers = Teacher.objects.all()
+    active_branch = get_active_branch(request)
+    locked_branch = get_user_locked_branch(request)
+    teachers = apply_branch_filter(Teacher.objects.filter(is_active=True).select_related('branch'), branch=active_branch)
+    branches = [locked_branch] if locked_branch else list(Branch.objects.filter(is_active=True).order_by('id'))
+    default_branch = locked_branch or active_branch or (branches[0] if branches else None)
+
     if request.method == 'POST':
         name = request.POST.get('name', '').strip()
         teacher_id = request.POST.get('teacher_id')
+        branch_id_raw = request.POST.get('branch_id', '').strip()
         if contains_cyrillic(name):
             messages.error(request, "Guruh nomida faqat lotin alifbosidagi harflardan foydalaning (Kirill harflari taqiqlangan)!")
-            return render(request, 'admin_group_create.html', {'teachers': teachers, 'name_val': name})
+            return render(request, 'admin_group_create.html', {
+                'teachers': teachers,
+                'branches': branches,
+                'default_branch': default_branch,
+                'name_val': name,
+            })
 
         teacher = get_object_or_404(Teacher, id=teacher_id) if teacher_id else None
+        if teacher and not enforce_branch_access(request, teacher.branch_id):
+            return render_403(request, "Boshqa filial o'qituvchisini guruhga biriktirish taqiqlangan!")
+
+        target_branch = resolve_target_branch_for_create(request, post_branch_id=branch_id_raw)
+        if not target_branch and teacher and teacher.branch:
+            target_branch = teacher.branch
+
         subject = request.POST.get('subject', '').strip() or name
-        Group.objects.create(name=name, subject=subject, teacher=teacher)
+        Group.objects.create(name=name, subject=subject, teacher=teacher, branch=target_branch)
         messages.success(request, f"'{name}' guruhi muvaffaqiyatli yaratildi.")
         return redirect('admin_dashboard')
-    return render(request, 'admin_group_create.html', {'teachers': teachers})
+    return render(request, 'admin_group_create.html', {
+        'teachers': teachers,
+        'branches': branches,
+        'default_branch': default_branch,
+    })
 
 
 @admin_required
@@ -149,6 +222,8 @@ def admin_group_delete(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
     group = get_object_or_404(Group, id=id)
+    if not enforce_branch_access(request, group.branch_id):
+        return render_403(request, "Boshqa filial guruhini o'chirish taqiqlangan!")
     if request.method == 'POST':
         reason = f"Guruh o'chirilishi sababli arxivlandi ({group.name})"
         for ts in group.time_slots.prefetch_related('students'):
@@ -172,15 +247,22 @@ def admin_group_change_teacher(request, id):
         return redirect('home')
 
     group = get_object_or_404(Group, id=id)
+    if not enforce_branch_access(request, group.branch_id):
+        if _is_ajax(request):
+            return JsonResponse({'status': 'error', 'message': "Boshqa filial guruhini o'zgartirish taqiqlangan."}, status=403)
+        return render_403(request, "Boshqa filial guruhini o'zgartirish taqiqlangan!")
 
     if request.method == 'GET':
+        teachers_qs = Teacher.objects.filter(is_active=True).order_by('first_name', 'last_name')
+        if group.branch_id:
+            teachers_qs = teachers_qs.filter(branch_id=group.branch_id)
         teachers_data = [
             {
                 'id': t.id,
                 'name': f"{t.first_name} {t.last_name}".strip(),
                 'phone': t.phone or '',
             }
-            for t in Teacher.objects.filter(is_active=True).order_by('first_name', 'last_name')
+            for t in teachers_qs
         ]
         return JsonResponse({
             'status': 'success',
@@ -196,6 +278,10 @@ def admin_group_change_teacher(request, id):
         new_teacher = None
         if teacher_id and teacher_id not in ('', '0', 'none', 'None'):
             new_teacher = get_object_or_404(Teacher, id=teacher_id)
+            if not enforce_branch_access(request, new_teacher.branch_id):
+                if _is_ajax(request):
+                    return JsonResponse({'status': 'error', 'message': "Boshqa filial o'qituvchisini tanlash taqiqlangan!"}, status=403)
+                return render_403(request, "Boshqa filial o'qituvchisini tanlash taqiqlangan!")
 
         old_teacher_name = str(group.teacher) if group.teacher else "O'qituvchisiz"
         group.teacher = new_teacher
@@ -209,6 +295,7 @@ def admin_group_change_teacher(request, id):
             actor_name = str(actor_user.staff_full_name if actor_user and hasattr(actor_user, 'staff_full_name') else (actor_user.username if actor_user else 'Admin'))
             AuditLog.objects.create(
                 action_type='system',
+                branch=group.branch,
                 actor=actor_user,
                 actor_name=actor_name,
                 title=f"Guruh o'qituvchisi o'zgartirildi: {group.name}",
@@ -238,6 +325,8 @@ def admin_timeslot_delete(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
     timeslot = get_object_or_404(TimeSlot, id=id)
+    if not enforce_branch_access(request, timeslot.group.branch_id):
+        return render_403(request, "Boshqa filial dars vaqtini o'chirish taqiqlangan!")
     group_id = timeslot.group_id
     if request.method == 'POST':
         # Agar guruhda boshqa dars vaqti (TimeSlot) mavjud bo'lsa,
@@ -263,7 +352,9 @@ def admin_timeslot_delete(request, id):
 def admin_group_detail(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
-    group = get_object_or_404(Group, id=id)
+    group = get_object_or_404(Group.objects.select_related('teacher', 'branch'), id=id)
+    if not enforce_branch_access(request, group.branch_id):
+        return render_403(request, "Siz boshqa filial guruhiga kira olmaysiz!")
 
     if request.method == 'POST':
         days = request.POST.get('days', '').strip()
@@ -368,6 +459,10 @@ def admin_group_detail(request, id):
         'students_count': len(student_ids),
     }
 
+    group_teachers_qs = Teacher.objects.filter(is_active=True).order_by('first_name', 'last_name')
+    if group.branch_id:
+        group_teachers_qs = group_teachers_qs.filter(branch_id=group.branch_id)
+
     return render(request, 'admin_group_detail.html', {
         'group': group,
         'timeslots': timeslots,
@@ -375,7 +470,7 @@ def admin_group_detail(request, id):
         'days_data': days_data,
         'archived_students': archived_students,
         'archived_count': len(archived_students),
-        'teachers': Teacher.objects.filter(is_active=True).order_by('first_name', 'last_name'),
+        'teachers': group_teachers_qs,
         'group_attendance': group_attendance,
         'group_attendance_percentage': group_attendance_percentage,
     })
@@ -387,11 +482,15 @@ def admin_group_archive(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
     group = get_object_or_404(Group, id=id)
+    if not enforce_branch_access(request, group.branch_id):
+        return render_403(request, "Siz boshqa filial guruh arxiviga kira olmaysiz!")
     archived = DeletedStudent.objects.filter(
         Q(group=group) | Q(group_name=group.name)
     ).order_by('-deleted_at')
     timeslots = group.time_slots.all()
     all_timeslots = TimeSlot.objects.select_related('group').all()
+    if group.branch_id:
+        all_timeslots = all_timeslots.filter(group__branch_id=group.branch_id)
     return render(request, 'admin_group_archive.html', {
         'group': group,
         'archived': archived,
@@ -428,6 +527,8 @@ def admin_attendance_mark(request):
     status_Aliases = {'green': 'present', 'blue': 'present', 'red': 'absent', 'yellow': 'absent'}
     status_val = status_Aliases.get(status_val, status_val)
     student = get_object_or_404(Student, id=student_id)
+    if not enforce_branch_access(request, student.branch_id):
+        return JsonResponse({'status': 'error', 'msg': "Boshqa filial o'quvchisiga yo'qlama belgilash taqiqlangan!"}, status=403)
 
     if status_val in ('present', 'absent'):
         try:
@@ -470,7 +571,9 @@ def admin_attendance_mark(request):
 def admin_student_create(request, timeslot_id):
     if not is_admin_or_manager(request):
         return redirect('home')
-    timeslot = get_object_or_404(TimeSlot, id=timeslot_id)
+    timeslot = get_object_or_404(TimeSlot.objects.select_related('group__branch'), id=timeslot_id)
+    if not enforce_branch_access(request, timeslot.group.branch_id):
+        return render_403(request, "Boshqa filial guruhiga o'quvchi qo'shish taqiqlangan!")
     if request.method == 'POST':
         first_name = request.POST.get('first_name', '').strip()
         last_name = request.POST.get('last_name', '').strip()
@@ -498,6 +601,7 @@ def admin_student_create(request, timeslot_id):
                 phone_1=phone_1,
                 phone_2=phone_2,
                 time_slot=timeslot,
+                branch=timeslot.group.branch or resolve_target_branch_for_create(request),
                 is_local=request.POST.get('is_local') in ('1', 'on', 'true', True),
                 age=int(age) if age.isdigit() else None,
             )
@@ -529,6 +633,10 @@ def admin_student_delete(request, id):
         raise PermissionDenied("O'quvchini o'chirish huquqi faqat Admin va Menejerlarga berilgan!")
 
     student = get_object_or_404(Student, id=id)
+    if not enforce_branch_access(request, student.branch_id):
+        if _is_ajax(request):
+            return JsonResponse({'status': 'error', 'msg': "Boshqa filial o'quvchisini arxivlash taqiqlangan!"}, status=403)
+        return render_403(request, "Boshqa filial o'quvchisini arxivlash taqiqlangan!")
     if request.method == 'POST':
         reason = request.POST.get('reason', '').strip()
         if contains_cyrillic(reason):
@@ -561,19 +669,31 @@ def admin_student_delete(request, id):
 
 @admin_required
 def admin_deleted_students(request):
-    """Admin va Menejer: Barcha guruhlar bo'yicha umumiy arxiv sahifasi."""
+    """Admin va Menejer: Barcha guruhlar bo'yicha umumiy arxiv sahifasi (filial bo'yicha izolyatsiyalangan)."""
     if not is_admin_or_manager(request):
         return redirect('home')
+    active_branch = get_active_branch(request)
     group_id = request.GET.get('group_id')
-    deleted = DeletedStudent.objects.order_by('-deleted_at')
+    deleted = apply_branch_filter(
+        DeletedStudent.objects.order_by('-deleted_at'),
+        branch=active_branch,
+        field_name='branch_id',
+        fallback_field='group__branch_id',
+    )
     selected_group = None
     if group_id and str(group_id).isdigit():
         selected_group = Group.objects.filter(id=int(group_id)).first()
         if selected_group:
+            if not enforce_branch_access(request, selected_group.branch_id):
+                return render_403(request, "Boshqa filial guruh arxivini ko'rish taqiqlangan!")
             deleted = deleted.filter(Q(group=selected_group) | Q(group_name=selected_group.name))
 
-    groups = Group.objects.order_by('name')
-    timeslots = TimeSlot.objects.select_related('group').all()
+    groups = apply_branch_filter(Group.objects.order_by('name'), branch=active_branch)
+    timeslots = apply_branch_filter(
+        TimeSlot.objects.select_related('group').all(),
+        branch=active_branch,
+        field_name='group__branch_id',
+    )
     return render(request, 'admin_deleted_students.html', {
         'deleted': deleted,
         'timeslots': timeslots,
@@ -588,10 +708,14 @@ def admin_deleted_student_restore(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
     ds = get_object_or_404(DeletedStudent, id=id)
+    if not enforce_branch_access(request, ds.branch_id or (ds.group.branch_id if ds.group else None)):
+        return render_403(request, "Boshqa filial o'quvchisini tiklash taqiqlangan!")
     if request.method == 'POST':
         timeslot_id = request.POST.get('timeslot_id')
         if timeslot_id:
             ts = get_object_or_404(TimeSlot, id=timeslot_id)
+            if not enforce_branch_access(request, ts.group.branch_id):
+                return render_403(request, "Boshqa filial dars vaqtiga o'quvchi tiklash taqiqlangan!")
             student = Student.all_objects.filter(id=ds.student_id).first() if ds.student_id else None
             if student:
                 student.is_deleted = False
@@ -645,8 +769,15 @@ def admin_student_edit(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
     student = get_object_or_404(Student, id=id)
+    if not enforce_branch_access(request, student.branch_id):
+        return render_403(request, "Boshqa filial o'quvchisini tahrirlash taqiqlangan!")
+    active_branch = get_active_branch(request)
     next_url = request.GET.get('next') or request.POST.get('next', '')
-    timeslots = TimeSlot.objects.select_related('group', 'group__teacher').order_by('group__name', 'start_time')
+    timeslots = apply_branch_filter(
+        TimeSlot.objects.select_related('group', 'group__teacher', 'group__branch').order_by('group__name', 'start_time'),
+        branch=active_branch,
+        field_name='group__branch_id',
+    )
 
     if request.method == 'POST':
         first_name = request.POST.get('first_name', '').strip()
@@ -720,18 +851,25 @@ def admin_student_edit(request, id):
 def admin_temp_students(request):
     if not is_admin_or_manager(request):
         return redirect('home')
+    active_branch = get_active_branch(request)
     if request.method == 'POST':
         form = TemporaryStudentForm(request.POST)
         if form.is_valid():
-            form.save()
+            temp_obj = form.save(commit=False)
+            temp_obj.branch = resolve_target_branch_for_create(request, post_branch_id=request.POST.get('branch_id'))
+            temp_obj.save()
             return redirect('admin_temp_students')
     else:
         form = TemporaryStudentForm()
 
     return render(request, 'admin_temp_students.html', {
         'form': form,
-        'temp_students': TemporaryStudent.objects.all(),
-        'timeslots': TimeSlot.objects.select_related('group', 'group__teacher').all(),
+        'temp_students': apply_branch_filter(TemporaryStudent.objects.all(), branch=active_branch),
+        'timeslots': apply_branch_filter(
+            TimeSlot.objects.select_related('group', 'group__teacher').all(),
+            branch=active_branch,
+            field_name='group__branch_id',
+        ),
     })
 
 
@@ -740,11 +878,15 @@ def admin_temp_student_assign(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
     temp = get_object_or_404(TemporaryStudent, id=id)
+    if not enforce_branch_access(request, temp.branch_id):
+        return render_403(request, "Boshqa filial vaqtinchalik o'quvchisini biriktirish taqiqlangan!")
     if request.method == 'POST':
         timeslot_id = request.POST.get('timeslot_id')
         age = request.POST.get('age', '0').strip()
         if timeslot_id:
             ts = get_object_or_404(TimeSlot, id=timeslot_id)
+            if not enforce_branch_access(request, ts.group.branch_id):
+                return render_403(request, "Boshqa filial guruhiga biriktirish taqiqlangan!")
             Student.objects.create(
                 first_name=temp.first_name,
                 last_name=temp.last_name,
@@ -752,6 +894,7 @@ def admin_temp_student_assign(request, id):
                 phone_1=temp.phone_1,
                 phone_2=temp.phone_2 or '',
                 time_slot=ts,
+                branch=ts.group.branch,
             )
             temp.delete()
     return redirect('admin_temp_students')

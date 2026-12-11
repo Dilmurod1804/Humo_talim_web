@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 from django.views.generic import RedirectView
-from . import auth_views, student_views, payment_views, face_id_views, teacher_views, call_center_views
+from . import auth_views, branch_views, student_views, payment_views, face_id_views, teacher_views, call_center_views, transfer_views
 
 urlpatterns = [
     # ── Home & Shared Auth ───────────────────────────────────────────────────
@@ -9,6 +9,13 @@ urlpatterns = [
     path('admin-login/', auth_views.admin_login, name='admin_login'),
     path('admin-logout/', auth_views.admin_logout, name='admin_logout'),
 
+    # ── Filiallar boshqaruvi (branch_views) ──────────────────────────────────
+    path('admin/branches/', branch_views.admin_branches_list, name='admin_branches_list'),
+    path('admin/branches/create/', branch_views.admin_branch_create, name='admin_branch_create'),
+    path('admin/branches/<int:id>/edit/', branch_views.admin_branch_edit, name='admin_branch_edit'),
+    path('admin/branches/<int:id>/toggle/', branch_views.admin_branch_toggle_active, name='admin_branch_toggle_active'),
+    path('admin/branches/switch/', branch_views.admin_branch_switch, name='admin_branch_switch'),
+
     # ── Admin Panel: Guruhlar, O'quvchilar, Davomat, Arxiv (student_views) ───
     path('admin/dashboard/', student_views.admin_dashboard, name='admin_dashboard'),
     path('admin/group/create/', student_views.admin_group_create, name='admin_group_create'),
@@ -16,6 +23,13 @@ urlpatterns = [
     path('admin/group/<int:id>/archive/', student_views.admin_group_archive, name='admin_group_archive'),
     path('admin/group/<int:id>/delete/', student_views.admin_group_delete, name='admin_group_delete'),
     path('admin/group/<int:id>/change-teacher/', student_views.admin_group_change_teacher, name='admin_group_change_teacher'),
+    # ── Guruh, TimeSlot va O'quvchilarni ko'chirish (transfer_views) ─────────
+    path('admin/api/groups-timeslots/', transfer_views.api_groups_timeslots, name='api_groups_timeslots'),
+    path('admin/api/teacher-conflict-check/', transfer_views.api_teacher_conflict_check, name='api_teacher_conflict_check'),
+    path('admin/students/transfer/', transfer_views.admin_transfer_students, name='admin_transfer_students'),
+    path('admin/group/<int:group_id>/timeslot/change-students/', transfer_views.admin_change_students_timeslot, name='admin_change_students_timeslot'),
+    path('admin/timeslot/<int:timeslot_id>/update-or-merge/', transfer_views.admin_timeslot_update_or_merge, name='admin_timeslot_update_or_merge'),
+    path('admin/timeslot/<int:timeslot_id>/transfer-teacher/', transfer_views.admin_timeslot_transfer_teacher, name='admin_timeslot_transfer_teacher'),
     path('admin/timeslot/<int:timeslot_id>/student/create/', student_views.admin_student_create, name='admin_student_create'),
     path('admin/timeslot/<int:id>/delete/', student_views.admin_timeslot_delete, name='admin_timeslot_delete'),
     path('admin/student/<int:id>/delete/', student_views.admin_student_delete, name='admin_student_delete'),

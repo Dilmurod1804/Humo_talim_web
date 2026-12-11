@@ -22,7 +22,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from .auth_views import admin_only_required, admin_required, is_admin_user, is_manager_user
+from .auth_views import admin_only_required, admin_required, is_admin_user, is_manager_user, render_403
+from .branch_utils import (
+    apply_branch_filter,
+    enforce_branch_access,
+    get_active_branch,
+    get_user_locked_branch,
+    resolve_target_branch_for_create,
+)
 from .face_service import (
     FACE_API_EUCLIDEAN_THRESHOLD,
     MAX_PITCH_ANGLE,
@@ -49,7 +56,7 @@ from .face_service import (
     validate_face_photo,
 )
 from .models import (
-    AdvanceRequest, AuditLog, CustomUser, FaceIDLog, FaceIDSettings,
+    AdvanceRequest, AuditLog, Branch, CustomUser, FaceIDLog, FaceIDSettings,
     Group, Manager, StaffAbsenceExemption, StaffBonus, Teacher, TeacherSchedule,
 )
 from .payment_views import _is_ajax, normalize_month_str
@@ -176,11 +183,17 @@ def admin_teacher_create(request):
         {'weekday': 5, 'weekday_name': 'Shanba', 'is_working_day': True, 'work_start_time': settings_obj.default_work_start_time, 'work_end_time': settings_obj.default_work_end_time, 'note': ''},
         {'weekday': 6, 'weekday_name': 'Yakshanba', 'is_working_day': False, 'work_start_time': settings_obj.default_work_start_time, 'work_end_time': settings_obj.default_work_end_time, 'note': 'Dam olish kuni'},
     ]
+    locked_branch = get_user_locked_branch(request)
+    active_branch = get_active_branch(request)
+    branches = [locked_branch] if locked_branch else list(Branch.objects.filter(is_active=True).order_by('id'))
+    default_branch = locked_branch or active_branch or (branches[0] if branches else None)
     default_ctx = {
         'default_fine_rate': settings_obj.default_late_fine_rate,
         'default_start_time': settings_obj.default_work_start_time,
         'default_end_time': settings_obj.default_work_end_time,
         'default_weekly': default_weekly,
+        'branches': branches,
+        'default_branch': default_branch,
     }
     if request.method == 'POST':
         first_name = request.POST.get('first_name', '').strip()
@@ -217,8 +230,9 @@ def admin_teacher_create(request):
                     'phone_val': phone,
                 })
 
+        target_branch = resolve_target_branch_for_create(request, post_branch_id=request.POST.get('branch_id'))
         login_str, pwd_str = _generate_staff_credentials('t', first_name)
-        user = CustomUser.objects.create_user(username=login_str, password=pwd_str, role='teacher')
+        user = CustomUser.objects.create_user(username=login_str, password=pwd_str, role='teacher', branch=target_branch)
         opt_photo, _ = optimize_student_photo(photo_file) if photo_file else (None, None)
 
         salary_val = _safe_decimal(monthly_salary, '0') if is_admin_user(request) else Decimal('0')
@@ -228,6 +242,7 @@ def admin_teacher_create(request):
         )
         teacher = Teacher.objects.create(
             user=user,
+            branch=target_branch,
             first_name=first_name,
             last_name=last_name,
             phone=phone,
@@ -265,6 +280,10 @@ def admin_teacher_create(request):
 @admin_required
 def admin_teacher_edit(request, id):
     teacher = get_object_or_404(Teacher, id=id)
+    if not enforce_branch_access(request, teacher.branch_id):
+        return render_403(request, "Boshqa filial o'qituvchisini tahrirlash taqiqlangan!")
+    locked_branch = get_user_locked_branch(request)
+    branches = [locked_branch] if locked_branch else list(Branch.objects.filter(is_active=True).order_by('id'))
     if request.method == 'POST':
         first_name = request.POST.get('first_name', '').strip()
         last_name = request.POST.get('last_name', '').strip()
@@ -273,6 +292,7 @@ def admin_teacher_edit(request, id):
             return render(request, 'admin_teacher_edit.html', {
                 'teacher': teacher,
                 'weekly_schedule': teacher.get_full_weekly_schedule(),
+                'branches': branches,
             })
 
         teacher.first_name = first_name
@@ -281,6 +301,11 @@ def admin_teacher_edit(request, id):
         if is_admin_user(request):
             teacher.monthly_salary = _safe_decimal(request.POST.get('monthly_salary', '0'), str(teacher.monthly_salary))
             teacher.late_fine_rate = _safe_decimal(request.POST.get('late_fine_rate', '2.0'), str(teacher.late_fine_rate))
+            branch_id_raw = request.POST.get('branch_id', '').strip()
+            if branch_id_raw and branch_id_raw.isdigit():
+                br = Branch.objects.filter(id=int(branch_id_raw)).first()
+                if br:
+                    teacher.branch = br
         teacher.work_start_time = request.POST.get('work_start_time', '09:00').strip() or '09:00'
         teacher.work_end_time = request.POST.get('work_end_time', '18:00').strip() or '18:00'
         teacher.can_edit_students = request.POST.get('can_edit_students') == '1'
@@ -323,6 +348,7 @@ def admin_teacher_edit(request, id):
     return render(request, 'admin_teacher_edit.html', {
         'teacher': teacher,
         'weekly_schedule': teacher.get_full_weekly_schedule(),
+        'branches': branches,
     })
 
 
@@ -436,6 +462,9 @@ def admin_teacher_toggle_all_edit(request):
 @admin_only_required
 def admin_manager_create(request):
     settings_obj = FaceIDSettings.get_settings()
+    active_branch = get_active_branch(request)
+    branches = list(Branch.objects.filter(is_active=True).order_by('id'))
+    default_branch = active_branch or (branches[0] if branches else None)
     if request.method == 'POST':
         first_name = request.POST.get('first_name', '').strip()
         last_name = request.POST.get('last_name', '').strip()
@@ -467,8 +496,11 @@ def admin_manager_create(request):
                 })
             opt_photo, _ = optimize_student_photo(photo_file)
 
+        branch_id_raw = request.POST.get('branch_id', '').strip()
+        target_branch = Branch.objects.filter(id=int(branch_id_raw)).first() if branch_id_raw.isdigit() else resolve_target_branch_for_create(request)
+
         login_str, pwd_str = _generate_staff_credentials('m', first_name)
-        user = CustomUser.objects.create_user(username=login_str, password=pwd_str, role='manager')
+        user = CustomUser.objects.create_user(username=login_str, password=pwd_str, role='manager', branch=target_branch)
 
         salary_val = _safe_decimal(monthly_salary, '0') if is_admin_user(request) else Decimal('0')
         fine_rate_val = (
@@ -477,6 +509,7 @@ def admin_manager_create(request):
         )
         manager = Manager.objects.create(
             user=user,
+            branch=target_branch,
             first_name=first_name,
             last_name=last_name,
             phone=phone,
@@ -497,18 +530,21 @@ def admin_manager_create(request):
         'default_fine_rate': settings_obj.default_late_fine_rate,
         'default_start_time': settings_obj.default_work_start_time,
         'default_end_time': settings_obj.default_work_end_time,
+        'branches': branches,
+        'default_branch': default_branch,
     })
 
 
 @admin_only_required
 def admin_manager_edit(request, id):
     manager = get_object_or_404(Manager, id=id)
+    branches = list(Branch.objects.filter(is_active=True).order_by('id'))
     if request.method == 'POST':
         first_name = request.POST.get('first_name', '').strip()
         last_name = request.POST.get('last_name', '').strip()
         if contains_cyrillic(first_name) or contains_cyrillic(last_name):
             messages.error(request, "Ism va familiyada faqat lotin alifbosidan foydalaning!")
-            return render(request, 'admin_manager_edit.html', {'manager': manager})
+            return render(request, 'admin_manager_edit.html', {'manager': manager, 'branches': branches})
 
         manager.first_name = first_name
         manager.last_name = last_name
@@ -516,6 +552,12 @@ def admin_manager_edit(request, id):
         if is_admin_user(request):
             manager.monthly_salary = _safe_decimal(request.POST.get('monthly_salary', '0'), str(manager.monthly_salary))
             manager.late_fine_rate = _safe_decimal(request.POST.get('late_fine_rate', '2.0'), str(manager.late_fine_rate))
+            if 'branch_id' in request.POST:
+                branch_id_raw = request.POST.get('branch_id', '').strip()
+                if branch_id_raw.isdigit():
+                    manager.branch = Branch.objects.filter(id=int(branch_id_raw)).first()
+                elif branch_id_raw == '':
+                    manager.branch = None
         manager.work_start_time = request.POST.get('work_start_time', '09:00').strip() or '09:00'
         manager.work_end_time = request.POST.get('work_end_time', '18:00').strip() or '18:00'
 
@@ -546,7 +588,7 @@ def admin_manager_edit(request, id):
         messages.success(request, f"Menejer '{manager.first_name} {manager.last_name}' ma'lumotlari yangilandi.")
         return redirect('admin_dashboard')
 
-    return render(request, 'admin_manager_edit.html', {'manager': manager})
+    return render(request, 'admin_manager_edit.html', {'manager': manager, 'branches': branches})
 
 
 @admin_only_required
@@ -1220,9 +1262,10 @@ def face_id_verify_api(request):
 @admin_only_required
 def admin_salary_report(request):
     """Barcha xodimlarning oyligi, kechikish jarimalari, bonus va avanslarini hisoblash sahifasi."""
+    active_branch = get_active_branch(request)
     month_str, year, month = normalize_month_str(request.GET.get('month'))
-    all_managers = Manager.objects.filter(is_active=True).select_related('user')
-    all_teachers = Teacher.objects.filter(is_active=True).select_related('user')
+    all_managers = apply_branch_filter(Manager.objects.filter(is_active=True).select_related('user', 'branch'), branch=active_branch)
+    all_teachers = apply_branch_filter(Teacher.objects.filter(is_active=True).select_related('user', 'branch'), branch=active_branch)
 
     reports = []
     total_base = total_deductions = total_advances = total_bonuses = total_net = Decimal(0)
@@ -1310,12 +1353,13 @@ def admin_bonus_delete(request, id):
 
 @admin_only_required
 def admin_audit_logs(request):
-    """Tizim Tarixi (Audit Log): Faqat Admin uchun."""
+    """Tizim Tarixi (Audit Log): Faqat Admin uchun (filial bo'yicha filtrlanadi)."""
+    active_branch = get_active_branch(request)
     filter_action = request.GET.get('action', 'all')
     filter_date = request.GET.get('date', '')
     search_q = request.GET.get('q', '').strip()
 
-    logs_qs = AuditLog.objects.select_related('actor').all()
+    logs_qs = apply_branch_filter(AuditLog.objects.select_related('actor', 'branch').all(), branch=active_branch)
     if filter_action and filter_action != 'all':
         logs_qs = logs_qs.filter(action_type=filter_action)
     if filter_date:
@@ -1338,7 +1382,8 @@ def admin_audit_logs(request):
 
 @admin_only_required
 def admin_salary_export_excel(request):
-    """Oylik va jarimalar hisobini Excel (.xlsx) faylga eksport qilish (Faqat Admin)."""
+    """Oylik va jarimalar hisobini Excel (.xlsx) faylga eksport qilish (Faqat Admin, filial bo'yicha)."""
+    active_branch = get_active_branch(request)
     month_str, year, month = normalize_month_str(request.GET.get('month'))
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -1356,7 +1401,10 @@ def admin_salary_export_excel(request):
         cell.fill = openpyxl.styles.PatternFill(start_color="1E1B4B", end_color="1E1B4B", fill_type="solid")
         cell.alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center")
 
-    staff_list = list(Manager.objects.filter(is_active=True)) + list(Teacher.objects.filter(is_active=True))
+    staff_list = (
+        list(apply_branch_filter(Manager.objects.filter(is_active=True), branch=active_branch))
+        + list(apply_branch_filter(Teacher.objects.filter(is_active=True), branch=active_branch))
+    )
     for idx, s in enumerate(staff_list, 1):
         summary = calculate_staff_salary_summary(s, year, month)
         ws.append([
@@ -1404,17 +1452,33 @@ def manager_dashboard(request):
             'generated_password': '***',
         },
     )
+    active_branch = get_active_branch(request)
     today = date.today()
+    mgr_groups = apply_branch_filter(
+        Group.objects.select_related('teacher', 'branch').prefetch_related('time_slots__students'),
+        branch=active_branch,
+    )
+    mgr_teachers = apply_branch_filter(
+        Teacher.objects.filter(is_active=True).prefetch_related('schedules').order_by('first_name', 'last_name'),
+        branch=active_branch,
+    )
+    mgr_staff = CustomUser.objects.filter(role__in=('manager', 'teacher'), is_active=True)
+    if active_branch:
+        mgr_staff = mgr_staff.filter(
+            Q(branch=active_branch)
+            | Q(teacher_profile__branch=active_branch)
+            | Q(manager_profile__branch=active_branch)
+        )
     return render(request, 'manager_dashboard.html', {
         'manager': manager,
         'today_log': FaceIDLog.objects.filter(user=request.user, date=today).first(),
         'salary_summary': calculate_staff_salary_summary(manager, today.year, today.month),
         'face_logs': FaceIDLog.objects.filter(user=request.user).order_by('-date')[:30],
-        'groups': Group.objects.select_related('teacher').prefetch_related('time_slots__students'),
+        'groups': mgr_groups,
         'current_month': f"{today.year}-{today.month:02d}",
         'my_advances': AdvanceRequest.objects.filter(user=request.user).order_by('-created_at')[:10],
-        'all_staff_users': CustomUser.objects.filter(role__in=('manager', 'teacher'), is_active=True).order_by('first_name', 'last_name'),
-        'teachers': Teacher.objects.filter(is_active=True).prefetch_related('schedules').order_by('first_name', 'last_name'),
+        'all_staff_users': mgr_staff.order_by('first_name', 'last_name'),
+        'teachers': mgr_teachers,
         'today': today,
     })
 
@@ -1462,17 +1526,26 @@ def staff_my_face_logs(request):
 
 @admin_required
 def admin_advance_list(request):
-    """Xodimlar tomonidan yuborilgan avans so'rovlari ro'yxati (Admin va Menejer uchun)."""
+    """Xodimlar tomonidan yuborilgan avans so'rovlari ro'yxati (Admin va Menejer uchun, filial bo'yicha)."""
+    active_branch = get_active_branch(request)
     filter_status = request.GET.get('status', 'all')
     filter_month = request.GET.get('month', '')
 
-    advances_qs = AdvanceRequest.objects.select_related('user', 'reviewed_by').all()
+    base_adv_qs = AdvanceRequest.objects.select_related('user', 'reviewed_by').all()
+    if active_branch:
+        base_adv_qs = base_adv_qs.filter(
+            Q(user__branch=active_branch)
+            | Q(user__teacher_profile__branch=active_branch)
+            | Q(user__manager_profile__branch=active_branch)
+        )
+
+    advances_qs = base_adv_qs
     if filter_status and filter_status != 'all':
         advances_qs = advances_qs.filter(status=filter_status)
     if filter_month:
         advances_qs = advances_qs.filter(month=filter_month)
 
-    agg = AdvanceRequest.objects.aggregate(
+    agg = base_adv_qs.aggregate(
         total=Count('id'),
         pending=Count('id', filter=Q(status='pending')),
         approved=Count('id', filter=Q(status='approved')),

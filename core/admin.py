@@ -5,7 +5,7 @@ from django.contrib import messages
 import os
 
 from .models import (
-    CustomUser, Teacher, TeacherSchedule, Manager, Group, TimeSlot,
+    AuditLog, Branch, CustomUser, Teacher, TeacherSchedule, Manager, Group, TimeSlot,
     Student, Attendance, DeletedStudent, MonthlyPayment, PaymentRequest,
     FaceIDSettings, FaceIDLog, SMSLog
 )
@@ -63,13 +63,21 @@ def sync_users_to_face_id(modeladmin, request, queryset):
     )
 
 
+@admin.register(Branch)
+class BranchAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code', 'address', 'phone', 'is_active', 'created_at')
+    list_filter = ('is_active',)
+    search_fields = ('name', 'code', 'address', 'phone')
+    prepopulated_fields = {'code': ('name',)}
+
+
 class CustomUserAdmin(UserAdmin):
-    list_display = ('username', 'staff_display_name', 'role', 'face_id_status', 'is_active', 'is_staff')
-    list_filter = ('role', 'is_active', 'is_staff')
+    list_display = ('username', 'staff_display_name', 'role', 'branch', 'face_id_status', 'is_active', 'is_staff')
+    list_filter = ('role', 'branch', 'is_active', 'is_staff')
     actions = [sync_users_to_face_id]
 
     fieldsets = UserAdmin.fieldsets + (
-        ('HUMO Sozlamalari', {'fields': ('role', 'has_custom_credentials')}),
+        ('HUMO Sozlamalari', {'fields': ('role', 'branch', 'has_custom_credentials')}),
     )
 
     def staff_display_name(self, obj):
@@ -128,8 +136,8 @@ class TeacherScheduleInline(admin.TabularInline):
 
 @admin.register(Teacher)
 class TeacherAdmin(admin.ModelAdmin):
-    list_display = ('photo_preview', 'first_name', 'last_name', 'phone', 'work_start_time', 'monthly_salary', 'face_id_biometric_badge', 'is_active')
-    list_filter = ('is_active', 'can_edit_students')
+    list_display = ('photo_preview', 'first_name', 'last_name', 'branch', 'phone', 'work_start_time', 'monthly_salary', 'face_id_biometric_badge', 'is_active')
+    list_filter = ('branch', 'is_active', 'can_edit_students')
     search_fields = ('first_name', 'last_name', 'phone', 'user__username')
     actions = [sync_teachers_face_id]
     inlines = [TeacherScheduleInline]
@@ -188,8 +196,8 @@ def sync_managers_face_id(modeladmin, request, queryset):
 
 @admin.register(Manager)
 class ManagerAdmin(admin.ModelAdmin):
-    list_display = ('photo_preview', 'first_name', 'last_name', 'phone', 'work_start_time', 'monthly_salary', 'face_id_biometric_badge', 'is_active')
-    list_filter = ('is_active',)
+    list_display = ('photo_preview', 'first_name', 'last_name', 'branch', 'phone', 'work_start_time', 'monthly_salary', 'face_id_biometric_badge', 'is_active')
+    list_filter = ('branch', 'is_active')
     search_fields = ('first_name', 'last_name', 'phone', 'user__username')
     actions = [sync_managers_face_id]
 
@@ -274,13 +282,21 @@ class FaceIDSettingsAdmin(admin.ModelAdmin):
 # ─────────────────────────────────────────────────────────────
 
 admin.site.register(CustomUser, CustomUserAdmin)
-admin.site.register(Group)
+
+
+@admin.register(Group)
+class GroupAdmin(admin.ModelAdmin):
+    list_display = ('name', 'subject', 'branch', 'teacher')
+    list_filter = ('branch',)
+    search_fields = ('name', 'subject', 'teacher__first_name', 'teacher__last_name')
+
+
 admin.site.register(TimeSlot)
 
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
-    list_display = ('first_name', 'last_name', 'phone_1', 'time_slot', 'is_active', 'is_deleted', 'deleted_at')
-    list_filter = ('is_active', 'is_deleted')
+    list_display = ('first_name', 'last_name', 'branch', 'phone_1', 'time_slot', 'is_active', 'is_deleted', 'deleted_at')
+    list_filter = ('branch', 'is_active', 'is_deleted', 'student_type')
     search_fields = ('first_name', 'last_name', 'phone_1', 'phone_2')
 
     def get_queryset(self, request):
@@ -297,8 +313,8 @@ admin.site.register(DeletedStudent)
 
 @admin.register(MonthlyPayment)
 class MonthlyPaymentAdmin(admin.ModelAdmin):
-    list_display = ('student', 'month', 'amount_paid', 'payment_type', 'status', 'payment_date')
-    list_filter = ('month', 'payment_type', 'status')
+    list_display = ('student', 'branch', 'month', 'amount_paid', 'payment_type', 'status', 'payment_date')
+    list_filter = ('branch', 'month', 'payment_type', 'status')
     search_fields = ('student__first_name', 'student__last_name', 'notes')
 
 
@@ -314,6 +330,7 @@ class SMSLogAdmin(admin.ModelAdmin):
 class PaymentRequestAdmin(admin.ModelAdmin):
     list_display = (
         'student',
+        'branch',
         'group',
         'month',
         'amount',
@@ -324,7 +341,7 @@ class PaymentRequestAdmin(admin.ModelAdmin):
         'confirmed_at',
         'uuid',
     )
-    list_filter = ('status', 'group', 'payment_type', 'month', 'created_at')
+    list_filter = ('branch', 'status', 'group', 'payment_type', 'month', 'created_at')
     search_fields = (
         'student__first_name',
         'student__last_name',

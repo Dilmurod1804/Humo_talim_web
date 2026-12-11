@@ -16,6 +16,16 @@
                 <div class="alert alert-info py-2 px-3 small rounded-3 mb-3" style="background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.25); color:#4338ca;">
                     <i class="bi bi-info-circle-fill me-1"></i> Iltimos, guruh nomini faqat <b>Lotin alifbosida</b> kiriting.
                 </div>
+                {% if branches %}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-dark"><i class="bi bi-building text-primary me-1"></i>Filial *</label>
+                    <select name="branch_id" class="form-select" required>
+                        {% for br in branches %}
+                        <option value="{{ br.id }}" {% if default_branch and default_branch.id == br.id %}selected{% endif %}>{{ br.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
                 <div class="mb-3">
                     <label class="form-label fw-semibold small text-dark">Fan / Guruh Nomi (Lotin) *</label>
                     <input type="text" name="name" class="form-control" placeholder="Masalan: Ingliz tili (Beginner)" value="{{ name_val|default:'' }}" required>
