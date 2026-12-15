@@ -20,7 +20,7 @@
                     <span>•</span>
                     <span><i class="bi bi-people me-1"></i>O'quvchilar: <b class="text-white">{{ stats.total_students }} ta</b></span>
                     <span>•</span>
-                    <span><i class="bi bi-clock-history text-warning me-1"></i>Kechikkanlar: <b class="text-warning">{{ stats.overdue_count }} ta</b></span>
+                    <span><i class="bi bi-clock-history text-primary me-1"></i>Kechikkanlar: <b class="text-primary">{{ stats.overdue_count }} ta</b></span>
                 </div>
             </div>
         </div>
@@ -43,9 +43,9 @@
             </form>
 
             <!-- SMS Eslatma Tugmasi -->
-            <button type="button" class="btn btn-warning fw-bold px-3 py-2 d-flex align-items-center gap-2 shadow-sm text-dark"
+            <button type="button" class="btn btn-primary text-white fw-bold px-3 py-2 d-flex align-items-center gap-2 shadow-sm text-dark"
                     data-bs-toggle="modal" data-bs-target="#sendSmsReminderModal"
-                    style="background:linear-gradient(135deg, #fbbf24, #f59e0b); border:none; border-radius:12px;"
+                    style="background:linear-gradient(135deg, #2563eb, #1d4ed8); border:none; border-radius:12px;"
                     title="Qarzdor o'quvchilar ota-onalariga SMS eslatma yuborish">
                 <i class="bi bi-chat-dots-fill fs-5"></i>
                 <span>SMS Eslatma</span>
@@ -106,7 +106,7 @@
                     <li>
                         <a class="dropdown-item rounded-3 py-2 d-flex align-items-center gap-2 fw-semibold"
                            href="{% url 'export_payments_excel' %}?month={{ current_month }}{% if selected_group_id %}&group_id={{ selected_group_id }}{% endif %}&status=yearly">
-                            <span class="badge bg-warning bg-opacity-15 text-warning p-2 rounded-circle"><i class="bi bi-calendar2-range-fill text-dark"></i></span>
+                            <span class="badge bg-primary-subtle text-primary p-2 rounded-circle"><i class="bi bi-calendar2-range-fill text-dark"></i></span>
                             <div>
                                 <div class="text-dark fw-bold">📅 Yillik moliyaviy hisobot</div>
                                 <small class="text-muted fw-normal">{{ stats.req_year }}-yilgi umumiy tushumlar</small>
@@ -127,7 +127,7 @@
             </div>
 
             <!-- Admin panelga qaytish -->
-            <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-light btn-sm px-3 py-2 rounded-3 d-flex align-items-center gap-1 shadow-sm">
+            <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-primary btn-sm px-3 py-2 rounded-3 d-flex align-items-center gap-1 shadow-sm">
                 <i class="bi bi-arrow-left"></i> Panel
             </a>
         </div>
@@ -139,10 +139,10 @@
     <div class="row g-3 mb-3">
         <!-- 1. KUNLIK TUSHUM (BUGUN) -->
         <div class="col-12 col-sm-6 col-xl-4">
-            <div class="glass-card p-3 h-100 position-relative overflow-hidden" style="border-left: 4px solid #06b6d4;">
+            <div class="glass-card p-3 h-100 position-relative overflow-hidden" style="border-left: 4px solid #2563eb;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="text-muted small fw-bold text-uppercase" style="font-size:0.7rem;">Bugungi Tushum</span>
-                    <div style="width:34px;height:34px;border-radius:10px;background:rgba(6,182,212,0.15);display:flex;align-items:center;justify-content:center;">
+                    <div style="width:34px;height:34px;border-radius:10px;background:rgba(37, 99, 235, 0.25);display:flex;align-items:center;justify-content:center;">
                         <i class="bi bi-calendar-event-fill text-info fs-6"></i>
                     </div>
                 </div>
@@ -226,15 +226,15 @@
         <!-- 2. Terminal / Plastik karta (Terminal) -->
         <div class="col-6 col-lg-3">
             <div class="glass-card p-3 h-100 position-relative overflow-hidden"
-                 style="border-radius:16px; border:1px solid rgba(99,102,241,0.25); background:linear-gradient(135deg, rgba(255,255,255,0.95), rgba(238,242,255,0.85)); box-shadow:0 4px 16px rgba(99,102,241,0.08);">
+                 style="border-radius:16px; border:1px solid #bfdbfe; background:linear-gradient(135deg, rgba(255,255,255,0.95), #eff6ff); box-shadow:0 4px 16px #eff6ff;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <div class="d-flex align-items-center gap-2">
-                        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#4f46e5);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 3px 10px rgba(99,102,241,0.35);">
+                        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg, #1e3a8a, #2563eb);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 3px 10px rgba(37, 99, 235, 0.28);">
                             <i class="bi bi-credit-card-2-front-fill fs-6"></i>
                         </div>
                         <span class="fw-bold text-dark" style="font-size:0.85rem;">Terminal / Karta</span>
                     </div>
-                    <span class="badge rounded-pill fw-bold px-2 py-1" style="background:rgba(99,102,241,0.15); color:#4338ca; font-size:0.72rem;">
+                    <span class="badge rounded-pill fw-bold px-2 py-1" style="background:#eff6ff; color:#1e3a8a; font-size:0.72rem;">
                         {{ stats.pct_terminal }}%
                     </span>
                 </div>
@@ -245,9 +245,9 @@
                     <span><i class="bi bi-receipt me-1"></i>To'lovlar:</span>
                     <b class="text-dark">{{ stats.count_terminal }} ta</b>
                 </div>
-                <div class="progress" style="height: 5px; border-radius: 99px; background: rgba(99,102,241,0.15);">
+                <div class="progress" style="height: 5px; border-radius: 99px; background: #eff6ff;">
                     <div class="progress-bar rounded-pill" role="progressbar"
-                         style="width: {{ stats.pct_terminal }}%; background: linear-gradient(90deg, #6366f1, #4f46e5);"
+                         style="width: {{ stats.pct_terminal }}%; background: linear-gradient(135deg, #1e3a8a, #2563eb);"
                          aria-valuenow="{{ stats.pct_terminal }}" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
             </div>
@@ -256,15 +256,15 @@
         <!-- 3. Payme -->
         <div class="col-6 col-lg-3">
             <div class="glass-card p-3 h-100 position-relative overflow-hidden"
-                 style="border-radius:16px; border:1px solid rgba(6,182,212,0.25); background:linear-gradient(135deg, rgba(255,255,255,0.95), rgba(236,254,255,0.85)); box-shadow:0 4px 16px rgba(6,182,212,0.08);">
+                 style="border-radius:16px; border:1px solid rgba(37, 99, 235, 0.25); background:linear-gradient(135deg, rgba(255,255,255,0.95), rgba(236,254,255,0.85)); box-shadow:0 4px 16px rgba(37, 99, 235, 0.25);">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <div class="d-flex align-items-center gap-2">
-                        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#06b6d4,#0891b2);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 3px 10px rgba(6,182,212,0.35);">
+                        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg, #2563eb, #1d4ed8);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 3px 10px rgba(37, 99, 235, 0.25);">
                             <i class="bi bi-phone-fill fs-6"></i>
                         </div>
                         <span class="fw-bold text-dark" style="font-size:0.85rem;">Payme</span>
                     </div>
-                    <span class="badge rounded-pill fw-bold px-2 py-1" style="background:rgba(6,182,212,0.15); color:#0e7490; font-size:0.72rem;">
+                    <span class="badge rounded-pill fw-bold px-2 py-1" style="background:rgba(37, 99, 235, 0.25); color:#0e7490; font-size:0.72rem;">
                         {{ stats.pct_payme }}%
                     </span>
                 </div>
@@ -275,9 +275,9 @@
                     <span><i class="bi bi-receipt me-1"></i>To'lovlar:</span>
                     <b class="text-dark">{{ stats.count_payme }} ta</b>
                 </div>
-                <div class="progress" style="height: 5px; border-radius: 99px; background: rgba(6,182,212,0.15);">
+                <div class="progress" style="height: 5px; border-radius: 99px; background: rgba(37, 99, 235, 0.25);">
                     <div class="progress-bar rounded-pill" role="progressbar"
-                         style="width: {{ stats.pct_payme }}%; background: linear-gradient(90deg, #06b6d4, #0891b2);"
+                         style="width: {{ stats.pct_payme }}%; background: linear-gradient(135deg, #2563eb, #1d4ed8);"
                          aria-valuenow="{{ stats.pct_payme }}" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
             </div>
@@ -461,7 +461,7 @@
                                      class="student-avatar-thumb" style="width:34px;height:34px;border-radius:10px;object-fit:cover;"
                                      onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                                 {% endif %}
-                                <div class="student-avatar-thumb no-photo" style="width:34px;height:34px;border-radius:10px;background:rgba(99,102,241,0.1);display:{% if row.student.photo %}none{% else %}flex{% endif %};align-items:center;justify-content:center;color:#6366f1;font-weight:700;font-size:0.85rem;">
+                                <div class="student-avatar-thumb no-photo" style="width:34px;height:34px;border-radius:10px;background:#eff6ff;display:{% if row.student.photo %}none{% else %}flex{% endif %};align-items:center;justify-content:center;color:#2563eb;font-weight:700;font-size:0.85rem;">
                                     {{ row.student.first_name|first }}{{ row.student.last_name|first }}
                                 </div>
                                 <div>

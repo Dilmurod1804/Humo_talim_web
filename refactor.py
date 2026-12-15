@@ -7,6 +7,7 @@ with open('e:/HUNO_TA\'LIM/core/views.py', 'r', encoding='utf-8') as f:
 new_admin_auth = '''# ─────────────────────────────────────────────
 # ADMIN AUTH (Static Credentials)
 # ─────────────────────────────────────────────
+
 from functools import wraps
 
 def admin_required(view_func):

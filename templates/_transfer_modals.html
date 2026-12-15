@@ -7,7 +7,7 @@
             <form id="transferStudentForm" method="post" action="{% url 'admin_transfer_students' %}" onsubmit="submitTransferStudentForm(event)">
                 {% csrf_token %}
                 <input type="hidden" name="student_ids" id="tsModalStudentIds" value="">
-                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #0ea5e9, #6366f1);">
+                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #1e3a8a, #2563eb);">
                     <div class="d-flex align-items-center gap-2 text-white">
                         <div style="width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;">
                             <i class="bi bi-arrow-left-right fs-5"></i>
@@ -53,7 +53,7 @@
 
                 <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
                     <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor qilish</button>
-                    <button type="submit" id="btnSubmitTransferStudent" class="btn btn-primary rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);border:none;">
+                    <button type="submit" id="btnSubmitTransferStudent" class="btn btn-primary rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);border:none;">
                         <i class="bi bi-check-circle-fill me-1"></i>O'tkazish
                     </button>
                 </div>
@@ -70,7 +70,7 @@
                 {% csrf_token %}
                 <input type="hidden" name="student_ids" id="cstStudentIds" value="">
                 <input type="hidden" name="force_conflict" id="cstForceConflict" value="0">
-                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #f59e0b, #ea580c);">
+                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #1e3a8a, #2563eb);">
                     <div class="d-flex align-items-center gap-2 text-white">
                         <div style="width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;">
                             <i class="bi bi-clock-history fs-5"></i>
@@ -134,7 +134,7 @@
 
                 <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
                     <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor qilish</button>
-                    <button type="submit" id="btnSubmitCst" class="btn btn-warning text-white rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#f59e0b,#ea580c);border:none;">
+                    <button type="submit" id="btnSubmitCst" class="btn btn-primary text-white rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);border:none;">
                         <i class="bi bi-check-circle-fill me-1"></i>Almashtirish
                     </button>
                 </div>
@@ -150,7 +150,7 @@
             <form id="editMergeTimeslotForm" method="post" onsubmit="submitEditMergeTimeslotForm(event)">
                 {% csrf_token %}
                 <input type="hidden" name="force_conflict" id="emtForceConflict" value="0">
-                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
+                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #1e3a8a, #2563eb);">
                     <div class="d-flex align-items-center gap-2 text-white">
                         <div style="width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;">
                             <i class="bi bi-sliders2 fs-5"></i>
@@ -225,7 +225,7 @@
 
                 <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
                     <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor qilish</button>
-                    <button type="submit" id="btnSubmitEmt" class="btn btn-primary rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;">
+                    <button type="submit" id="btnSubmitEmt" class="btn btn-primary rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);border:none;">
                         <i class="bi bi-save-fill me-1"></i>Saqlash
                     </button>
                 </div>
@@ -241,7 +241,7 @@
             <form id="transferTimeslotTeacherForm" method="post" onsubmit="submitTransferTimeslotTeacherForm(event)">
                 {% csrf_token %}
                 <input type="hidden" name="force_conflict" id="tttForceConflict" value="0">
-                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #10b981, #059669);">
+                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #1e3a8a, #2563eb);">
                     <div class="d-flex align-items-center gap-2 text-white">
                         <div style="width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;">
                             <i class="bi bi-person-lines-fill fs-5"></i>
@@ -324,7 +324,7 @@
 
                 <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
                     <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor qilish</button>
-                    <button type="submit" id="btnSubmitTtt" class="btn btn-success rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#10b981,#059669);border:none;">
+                    <button type="submit" id="btnSubmitTtt" class="btn btn-primary rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);border:none;">
                         <i class="bi bi-check-circle-fill me-1"></i>O'tkazish
                     </button>
                 </div>

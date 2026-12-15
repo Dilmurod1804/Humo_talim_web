@@ -12,18 +12,19 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --brand-primary: #f59e0b;
-            --brand-primary-dark: #d97706;
-            --brand-bg: #0f172a;
+            --brand-primary: #2563eb;
+            --brand-primary-dark: #1d4ed8;
+            --brand-navy: #1e3a8a;
+            --brand-bg: #eff6ff;
             --card-bg: #ffffff;
-            --telegram-blue: #0088cc;
-            --telegram-dark: #0077b5;
+            --telegram-blue: #2563eb;
+            --telegram-dark: #1d4ed8;
         }
         body {
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 55%, #ffffff 100%);
             min-height: 100vh;
-            color: #1e293b;
+            color: #0f172a;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -36,12 +37,12 @@
         .payment-card {
             background: var(--card-bg);
             border-radius: 24px;
-            box-shadow: 0 20px 45px -15px rgba(0,0,0,0.35);
+            box-shadow: 0 20px 45px -15px rgba(30, 58, 138, 0.14);
             overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.1);
+            border: 1px solid #dbeafe;
         }
         .header-gradient {
-            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
             color: #ffffff;
             padding: 28px 24px 34px;
             text-align: center;
@@ -75,8 +76,8 @@
             width: 76px;
             height: 76px;
             border-radius: 22px;
-            background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
-            color: #334155;
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+            color: #1d4ed8;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -84,7 +85,7 @@
             font-weight: 700;
             margin: -42px auto 16px;
             border: 4px solid #ffffff;
-            box-shadow: 0 8px 18px rgba(0,0,0,0.12);
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.14);
             position: relative;
             z-index: 2;
         }
@@ -100,8 +101,8 @@
             border-bottom: none;
         }
         .amount-box {
-            background: #fffbeb;
-            border: 2px solid #fde68a;
+            background: #eff6ff;
+            border: 2px solid #bfdbfe;
             border-radius: 18px;
             padding: 20px;
             text-align: center;
@@ -114,18 +115,18 @@
         .amount-input-group .form-control {
             font-size: 1.8rem;
             font-weight: 800;
-            color: #1e293b;
+            color: #0f172a;
             text-align: center;
-            border: 2px solid #f59e0b;
+            border: 2px solid #2563eb;
             border-radius: 14px 0 0 14px;
             padding: 8px 12px;
             box-shadow: none !important;
         }
         .amount-input-group .input-group-text {
-            background: #f59e0b;
+            background: #2563eb;
             color: #ffffff;
             font-weight: 700;
-            border: 2px solid #f59e0b;
+            border: 2px solid #2563eb;
             border-radius: 0 14px 14px 0;
             font-size: 1.1rem;
             padding: 0 16px;
@@ -141,19 +142,19 @@
             font-weight: 600;
             padding: 5px 12px;
             border-radius: 50px;
-            border: 1px solid #cbd5e1;
+            border: 1px solid #bfdbfe;
             background: #ffffff;
-            color: #475569;
+            color: #1e293b;
             transition: all 0.15s ease;
             cursor: pointer;
         }
         .quick-btn:hover {
-            border-color: #f59e0b;
-            background: #fffbeb;
-            color: #d97706;
+            border-color: #2563eb;
+            background: #eff6ff;
+            color: #1d4ed8;
         }
         .btn-pay {
-            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
             color: #ffffff;
             border: none;
             padding: 16px 24px;
@@ -165,13 +166,13 @@
             align-items: center;
             justify-content: center;
             gap: 10px;
-            box-shadow: 0 10px 20px rgba(217, 119, 6, 0.3);
+            box-shadow: 0 10px 20px rgba(37, 99, 235, 0.28);
             transition: all 0.2s ease;
             cursor: pointer;
         }
         .btn-pay:hover {
             transform: translateY(-2px);
-            box-shadow: 0 14px 24px rgba(217, 119, 6, 0.4);
+            box-shadow: 0 14px 24px rgba(29, 78, 216, 0.36);
             color: #ffffff;
         }
         .payment-methods {
@@ -181,21 +182,21 @@
             margin-top: 14px;
         }
         .method-card {
-            border: 1px solid #e2e8f0;
+            border: 1px solid #dbeafe;
             border-radius: 14px;
             padding: 12px 8px;
             text-align: center;
             font-size: 0.84rem;
             font-weight: 700;
-            color: #334155;
+            color: #1e293b;
             background: #f8fafc;
             cursor: pointer;
             transition: all 0.15s ease;
         }
         .method-card:hover {
-            border-color: #f59e0b;
-            background: #fffbeb;
-            color: #d97706;
+            border-color: #2563eb;
+            background: #eff6ff;
+            color: #1d4ed8;
             transform: translateY(-2px);
         }
         .submitted-card {
@@ -241,7 +242,7 @@
         }
         .footer-note {
             text-align: center;
-            color: #94a3b8;
+            color: #475569;
             font-size: 0.82rem;
             margin-top: 20px;
             padding-bottom: 24px;
@@ -273,13 +274,13 @@
             <!-- Body -->
             <div class="p-4 pt-0">
                 <div class="student-avatar">
-                    <i class="bi bi-person-fill text-secondary"></i>
+                    <i class="bi bi-person-fill text-primary"></i>
                 </div>
 
                 <div class="text-center mb-3">
                     <h4 class="fw-bold text-dark mb-1">{{ student.first_name }} {{ student.last_name }}</h4>
-                    <span class="badge bg-light text-secondary border px-3 py-1">
-                        <i class="bi bi-book-half me-1 text-warning"></i>
+                    <span class="badge px-3 py-1" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">
+                        <i class="bi bi-book-half me-1 text-primary"></i>
                         {{ group.name|default:"Guruh tayinlanmagan" }}
                     </span>
                     {% if teacher %}
@@ -374,8 +375,8 @@
 
                             <!-- Editable Amount Box -->
                             <div class="amount-box">
-                                <label for="paymentAmountInput" class="text-uppercase fw-bold text-muted small d-block mb-1" style="letter-spacing:0.8px;">
-                                    <i class="bi bi-pencil-square me-1 text-warning"></i> To'lanadigan summa (so'm)
+                                <label for="paymentAmountInput" class="text-uppercase fw-bold text-primary small d-block mb-1" style="letter-spacing:0.8px;">
+                                    <i class="bi bi-pencil-square me-1 text-primary"></i> To'lanadigan summa (so'm)
                                 </label>
                                 <p class="text-muted small mb-2">Kerakli to'lov summasini kiritishingiz yoki o'zgartirishingiz mumkin:</p>
 
@@ -434,7 +435,7 @@
                 <div class="text-center mt-4 pt-2 border-top">
                     <small class="text-muted d-block mb-1">Savollar yoki to'lov bo'yicha ma'lumot olish:</small>
                     <a href="tel:{{ center_phone }}" class="fw-bold text-decoration-none text-dark d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-telephone-fill text-warning"></i>
+                        <i class="bi bi-telephone-fill text-primary"></i>
                         <span>{{ center_phone }}</span>
                     </a>
                 </div>
@@ -450,7 +451,7 @@
     <div class="modal fade" id="paymentChoiceModal" tabindex="-1" aria-labelledby="paymentChoiceModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-                <div class="modal-header border-0 text-white p-4" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
+                <div class="modal-header border-0 text-white p-4" style="background: linear-gradient(135deg, #1e3a8a, #2563eb);">
                     <div class="d-flex align-items-center gap-3">
                         <div style="width:44px;height:44px;background:rgba(255,255,255,0.22);border-radius:12px;display:flex;align-items:center;justify-content:center;">
                             <i class="bi bi-credit-card-fill fs-4 text-white"></i>
@@ -488,7 +489,7 @@
 
                         <button type="button" onclick="submitPaymentWithProvider('uzum')" class="list-group-item list-group-item-action p-3 rounded-3 border d-flex align-items-center justify-content-between">
                             <div class="d-flex align-items-center gap-3">
-                                <span class="badge bg-purple-subtle text-dark p-2 fs-5 rounded-3" style="background:#f3e8ff;"><i class="bi bi-bank text-purple"></i></span>
+                                <span class="badge p-2 fs-5 rounded-3" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;"><i class="bi bi-bank text-primary"></i></span>
                                 <div class="text-start">
                                     <div class="fw-bold text-dark">Uzum Bank / Karta o'tkazmasi</div>
                                     <small class="text-muted">Ilova yoki karta raqamiga to'lov</small>

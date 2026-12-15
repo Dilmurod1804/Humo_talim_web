@@ -7,22 +7,22 @@
         <div class="glass-card p-4 text-center shadow-lg" style="background: rgba(255, 255, 255, 0.94); border-radius: 24px;">
             
             <!-- Sarlavha -->
-            <div style="background:linear-gradient(135deg,#06b6d4,#0891b2);border-radius:20px;width:68px;height:68px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;box-shadow:0 8px 24px rgba(6,182,212,0.35);">
+            <div style="background:linear-gradient(135deg,#1e3a8a,#2563eb);border-radius:20px;width:68px;height:68px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;box-shadow:0 8px 24px rgba(37,99,235,0.28);">
                 <i class="bi bi-person-bounding-box text-white fs-2"></i>
             </div>
             <h3 class="fw-black text-dark mb-1">Face ID Davomat</h3>
             <p class="text-muted small mb-3">Markaz binosi hududida bo'lsangiz, yuzingiz orqali kelish yoki ketishni qayd eting</p>
 
             <!-- Video Kamera Viewfinder (Hud Oval Guide) -->
-            <div id="mobCamFrame" class="position-relative mx-auto mb-3" style="max-width:320px; aspect-ratio:1/1; border-radius:32px; overflow:hidden; background:#0f172a; box-shadow:0 12px 32px rgba(0,0,0,0.18); border: 3px solid #06b6d4; transition: all 0.3s ease;">
+            <div id="mobCamFrame" class="position-relative mx-auto mb-3" style="max-width:320px; aspect-ratio:1/1; border-radius:32px; overflow:hidden; background:#0f172a; box-shadow:0 12px 32px rgba(30,58,138,0.16); border: 3px solid #2563eb; transition: all 0.3s ease;">
                 <video id="mobVideoFeed" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover; transform: scaleX(-1);"></video>
                 <canvas id="mobCanvas" style="display:none;"></canvas>
 
                 <!-- Oval Yuz Qo'llanmasi (Oval Face Guide) -->
-                <div id="mobFaceOval" style="position:absolute; inset:12%; border:2.5px dashed rgba(6,182,212,0.85); border-radius:50%; pointer-events:none; box-shadow:0 0 25px rgba(6,182,212,0.35); transition: all 0.3s ease;"></div>
+                <div id="mobFaceOval" style="position:absolute; inset:12%; border:2.5px dashed rgba(96,165,250,0.85); border-radius:50%; pointer-events:none; box-shadow:0 0 25px rgba(37,99,235,0.35); transition: all 0.3s ease;"></div>
 
                 <!-- Lazer skaner animatsiyasi -->
-                <div id="scanLaser" style="position:absolute; left:0; right:0; height:3px; background:linear-gradient(90deg, transparent, #06b6d4, #3b82f6, transparent); box-shadow:0 0 14px #06b6d4; display:block; animation: laserMove 2s infinite linear;"></div>
+                <div id="scanLaser" style="position:absolute; left:0; right:0; height:3px; background:linear-gradient(90deg, transparent, #60a5fa, #2563eb, transparent); box-shadow:0 0 14px #2563eb; display:block; animation: laserMove 2s infinite linear;"></div>
 
                 <!-- Kamera yuklanmoqda -->
                 <div id="camLoading" class="position-absolute top-50 start-50 translate-middle text-white small">
@@ -67,7 +67,7 @@
             <!-- Davomatni Qayd Etish Tugmasi -->
             <button type="button" class="btn btn-primary btn-lg rounded-pill w-100 fw-bold shadow-lg py-3"
                     id="mobCheckInBtn"
-                    style="background:linear-gradient(135deg, #06b6d4, #3b82f6); border:none; font-size:1.05rem;"
+                    style="background:linear-gradient(135deg, #2563eb, #1d4ed8); border:none; font-size:1.05rem;"
                     onclick="startCheckInProcess()">
                 <i class="bi bi-camera-fill me-2"></i> Davomatni Qayd Etish
             </button>
@@ -328,7 +328,7 @@ async function checkBackgroundLocation() {
         }
     } else {
         // Bino ichida yoki GPS vaqti tugaganda: QOTIB QOLMAYDI!
-        geoStatusBadge.className = "badge bg-warning text-dark rounded-pill px-2 py-1";
+        geoStatusBadge.className = "badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1";
         geoStatusBadge.innerHTML = '<i class="bi bi-geo-alt me-1"></i>Bino ichida (GPS sust)';
         geoDetails.innerHTML = `<span class="text-muted">Bino ichida sun'iy yo'ldosh signali sust, lekin davomat kadr tahlili davom etaveradi.</span>`;
     }
@@ -581,8 +581,8 @@ async function startCheckInProcess(isAuto = false) {
                 `<b>Xodim:</b> ${res.employee_name || res.staff_name || ''} (${res.role || 'Xodim'})<br>` +
                 `<b>Amal:</b> ${actionLabel}<br>` +
                 `<b>Vaqt:</b> ${shownTime}<br>` +
-                `${res.is_excused ? `<span class="text-warning fw-bold"><i class="bi bi-shield-check me-1"></i>Sabab: ${res.exemption_reason || 'Ruxsat berilgan'}${res.role === "O'qituvchi" ? '' : ' (Jarima: 0 so\'m)'}</span><br>` : ''}` +
-                `${!res.is_excused && res.is_late && res.action_type === 'kelish' ? (res.role === "O'qituvchi" ? `<span class="text-warning fw-bold"><i class="bi bi-clock-history me-1"></i>Kechikish: +${res.late_minutes} daqiqa</span><br>` : `<span class="text-danger fw-bold">⚠ Kechikish: +${res.late_minutes} daqiqa (Jarima: -${res.fine_percent}% | ${Number(res.fine_amount).toLocaleString()} so'm)</span><br>`) : ''}` +
+                `${res.is_excused ? `<span class="text-primary fw-bold"><i class="bi bi-shield-check me-1"></i>Sabab: ${res.exemption_reason || 'Ruxsat berilgan'}${res.role === "O'qituvchi" ? '' : ' (Jarima: 0 so\'m)'}</span><br>` : ''}` +
+                `${!res.is_excused && res.is_late && res.action_type === 'kelish' ? (res.role === "O'qituvchi" ? `<span class="text-primary fw-bold"><i class="bi bi-clock-history me-1"></i>Kechikish: +${res.late_minutes} daqiqa</span><br>` : `<span class="text-danger fw-bold">⚠ Kechikish: +${res.late_minutes} daqiqa (Jarima: -${res.fine_percent}% | ${Number(res.fine_amount).toLocaleString()} so'm)</span><br>`) : ''}` +
                 `<small class="text-muted">Aniqlik: ${res.match_score || 95}% ${res.distance ? '· Masofa: ' + Math.round(res.distance) + 'm' : ''}</small>` +
                 panelLink
             );

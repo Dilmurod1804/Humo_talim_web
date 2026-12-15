@@ -5,7 +5,7 @@
     <div class="col-md-6 col-lg-5">
         <div class="glass-card p-5">
             <div class="text-center mb-4">
-                <div style="background:linear-gradient(135deg,#667eea,#764ba2);border-radius:16px;width:60px;height:60px;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 6px 20px rgba(102,126,234,0.35);">
+                <div style="background:linear-gradient(135deg, #1e3a8a, #2563eb);border-radius:16px;width:60px;height:60px;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 6px 20px rgba(37, 99, 235, 0.25);">
                     <i class="bi bi-collection-fill text-white fs-4"></i>
                 </div>
                 <h3 class="fw-black text-dark mt-3 mb-1">Yangi Guruh</h3>
@@ -13,7 +13,7 @@
             </div>
             <form method="post">
                 {% csrf_token %}
-                <div class="alert alert-info py-2 px-3 small rounded-3 mb-3" style="background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.25); color:#4338ca;">
+                <div class="alert alert-info py-2 px-3 small rounded-3 mb-3" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a;">
                     <i class="bi bi-info-circle-fill me-1"></i> Iltimos, guruh nomini faqat <b>Lotin alifbosida</b> kiriting.
                 </div>
                 {% if branches %}
@@ -39,7 +39,7 @@
                         {% endfor %}
                     </select>
                 </div>
-                <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" style="border-radius:12px; background:linear-gradient(135deg,#6366f1,#8b5cf6); border:none;">
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" style="border-radius:12px; background:linear-gradient(135deg, #1e3a8a, #2563eb); border:none;">
                     <i class="bi bi-check-circle-fill me-2"></i>Saqlash
                 </button>
             </form>

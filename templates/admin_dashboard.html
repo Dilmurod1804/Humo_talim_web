@@ -40,12 +40,12 @@
             </h2>
             {% if active_branch %}
             <span class="badge rounded-pill px-3 py-2 fw-bold shadow-sm"
-                  style="background:rgba(16,185,129,0.28); border:1px solid rgba(16,185,129,0.6); color:#fff; font-size:0.78rem;">
+                  style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:0.78rem;">
                 <i class="bi bi-building-fill me-1"></i>{{ active_branch.name }}
             </span>
             {% elif is_all_branches_mode %}
             <span class="badge rounded-pill px-3 py-2 fw-bold shadow-sm"
-                  style="background:rgba(99,102,241,0.35); border:1px solid rgba(165,180,252,0.55); color:#fff; font-size:0.78rem;">
+                  style="background:#dbeafe; border:1px solid #93c5fd; color:#1e3a8a; font-size:0.78rem;">
                 <i class="bi bi-globe2 me-1"></i>Barcha filiallar (Umumiy nazorat)
             </span>
             {% endif %}
@@ -56,31 +56,31 @@
     <div class="header-actions-wrap">
         {% if is_admin %}
         <a href="{% url 'admin_face_id_logs' %}" class="btn header-action-btn text-white"
-            style="background:linear-gradient(135deg, #06b6d4, #0891b2);">
+            style="background:linear-gradient(135deg, #2563eb, #1d4ed8);">
             <i class="bi bi-person-bounding-box me-1"></i> Face ID Jurnali
             {% if face_stats.total_scans %}
             <span class="badge bg-white text-dark rounded-pill ms-1" style="font-size:0.72rem;">{{ face_stats.total_scans }}</span>
             {% endif %}
         </a>
         <a href="{% url 'admin_face_id_settings' %}" class="btn header-action-btn text-white"
-            style="background:linear-gradient(135deg, #6366f1, #8b5cf6);">
+            style="background:linear-gradient(135deg, #1e3a8a, #2563eb);">
             <i class="bi bi-sliders me-1"></i> Face ID Boshqaruvi
         </a>
         {% endif %}
         <a href="{% url 'face_id_terminal' %}" target="_blank" class="btn header-action-btn text-white"
-            style="background:rgba(14,165,233,0.9);">
+            style="background:#2563eb;">
             <i class="bi bi-qr-code-scan me-1"></i> Terminal
         </a>
         <a href="{% url 'admin_export_excel' %}" class="btn header-action-btn btn-export text-white"
-            style="background:linear-gradient(135deg,#10b981,#059669);">
+            style="background:linear-gradient(135deg,#1d4ed8,#1e3a8a);">
             <i class="bi bi-file-earmark-excel-fill me-1"></i> Excel
         </a>
         <a href="{% url 'admin_temp_students' %}" class="btn header-action-btn text-white"
-            style="background:rgba(245,158,11,0.9);">
+            style="background:#1d4ed8;">
             <i class="bi bi-hourglass-split me-1"></i> Vaqtinchalik
         </a>
         <a href="{% url 'admin_deleted_students' %}" class="btn header-action-btn text-white"
-            style="background:rgba(100,116,139,0.85);">
+            style="background:#334155;">
             <i class="bi bi-archive-fill me-1"></i> Arxiv
         </a>
     </div>
@@ -154,7 +154,7 @@
 
 <!-- ═══════════════════════ KENGAYTIRILGAN QIDIRUV (SEARCH BAR) ═══════════════════════ -->
 <div class="glass-card p-3 p-md-4 mb-4"
-    style="background: rgba(255, 255, 255, 0.2); border: 1.5px solid rgba(255,255,255,0.4);">
+    style="background: #ffffff; border: 1.5px solid #bfdbfe;">
     <form method="get" action="{% url 'admin_dashboard' %}">
         <div class="row g-2 align-items-center">
             <div class="col-12 col-md">
@@ -199,12 +199,13 @@
                         <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
                             <div class="d-flex align-items-center gap-3">
                                 {% if st.photo %}
-                                <img src="{{ st.photo.url }}" alt="Rasm"
-                                    style="width: 44px; height: 44px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                                <img src="{{ st.photo.url }}" alt="{{ st.first_name }} {{ st.last_name }}"
+                                    onerror="humoAvatarFallback(this, '{{ st.first_name|slice:':1'|escapejs }}{{ st.last_name|slice:':1'|escapejs }}')"
+                                    style="width: 44px; height: 44px; border-radius: 12px; object-fit: cover; border: 1.5px solid #bfdbfe; box-shadow: 0 1px 3px rgba(15,23,42,0.08);">
                                 {% else %}
                                 <div
-                                    style="background: linear-gradient(135deg, #6366f1, #a855f7); width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; font-size: 1.1rem; flex-shrink: 0; box-shadow: 0 4px 12px rgba(99,102,241,0.3);">
-                                    {{ st.last_name|slice:":1" }}{{ st.first_name|slice:":1" }}
+                                    style="background: #eff6ff; border: 1.5px solid #bfdbfe; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #1d4ed8; font-weight: 700; font-size: 1rem; flex-shrink: 0;">
+                                    {{ st.first_name|slice:":1"|upper }}{{ st.last_name|slice:":1"|upper }}
                                 </div>
                                 {% endif %}
                                 <div>
@@ -250,7 +251,7 @@
 
                             <div class="col-12 col-sm-6">
                                 <div class="text-muted mb-1"><i
-                                        class="bi bi-clock-history text-warning me-1"></i><b>Dars Jadvali:</b></div>
+                                        class="bi bi-clock-history text-primary me-1"></i><b>Dars Jadvali:</b></div>
                                 <div class="fw-semibold text-dark ps-3">
                                     {% if st.time_slot %}
                                     {{ st.time_slot.days }} ({{ st.time_slot.start_time|time:"H:i" }} – {{ st.time_slot.end_time|time:"H:i" }})
@@ -309,7 +310,7 @@
                             </a>
                             {% endif %}
                             <a href="{% url 'admin_student_edit' st.id %}?next={{ request.get_full_path|urlencode }}"
-                                class="btn btn-sm {% if not st.time_slot or not st.is_active %}btn-warning text-dark fw-bold{% else %}btn-outline-dark{% endif %} rounded-pill px-3">
+                                class="btn btn-sm {% if not st.time_slot or not st.is_active %}btn-primary text-white fw-bold{% else %}btn-outline-dark{% endif %} rounded-pill px-3">
                                 <i class="bi bi-pencil-square me-1"></i> {% if not st.time_slot %}Guruhga biriktirish{% else %}Tahrirlash{% endif %}
                             </a>
                             {% if st.is_active %}
@@ -378,7 +379,7 @@
                     <a href="{% url 'admin_group_detail' group.id %}"
                         class="d-flex align-items-center gap-3 text-decoration-none flex-grow-1">
                         <div
-                            style="background: linear-gradient(135deg, #667eea, #764ba2); border-radius:12px; width:46px; height:46px; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 12px rgba(102,126,234,0.3);">
+                            style="background: linear-gradient(135deg, #1e3a8a, #2563eb); border-radius:12px; width:46px; height:46px; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 12px rgba(37, 99, 235, 0.25);">
                             <i class="bi bi-book-fill text-white fs-5"></i>
                         </div>
                         <div>
@@ -392,7 +393,7 @@
                                     class="btn btn-xs rounded-pill px-2 py-0.5 d-inline-flex align-items-center gap-1 border-0 shadow-none text-primary fw-semibold"
                                     onclick="openChangeTeacherModal(event, {{ group.id }}, '{{ group.name|escapejs }}', '{{ group.teacher.id|default:'' }}');"
                                     title="O'qituvchini o'zgartirish"
-                                    style="font-size:0.75rem; background:rgba(99,102,241,0.08); transition:all 0.2s;">
+                                    style="font-size:0.75rem; background:#eff6ff; transition:all 0.2s;">
                                     <i class="bi bi-pencil-square"></i>
                                     <span>O'zgartirish</span>
                                 </button>
@@ -410,11 +411,11 @@
 
                         <!-- Guruh qarzdorlariga SMS yuborish tugmasi -->
                         <button type="button"
-                            class="btn btn-sm btn-outline-warning text-dark fw-bold rounded-pill px-2.5 py-1 d-flex align-items-center gap-1 shadow-sm"
+                            class="btn btn-sm btn-outline-primary fw-bold rounded-pill px-2.5 py-1 d-flex align-items-center gap-1 shadow-sm"
                             data-bs-toggle="modal" data-bs-target="#sendSmsReminderModal"
                             data-group-id="{{ group.id }}" data-group-name="{{ group.name }}"
                             title="Ushbu guruhdagi qarzdorlarga SMS eslatma yuborish">
-                            <i class="bi bi-chat-dots-fill text-warning"></i> <span class="d-none d-sm-inline">SMS</span>
+                            <i class="bi bi-chat-dots-fill text-primary"></i> <span class="d-none d-sm-inline">SMS</span>
                         </button>
 
                         <a href="{% url 'admin_group_detail' group.id %}"
@@ -460,13 +461,13 @@
                     <small class="text-muted">Menejerlar: <b>{{ managers|length }}</b> | O'qituvchilar: <b>{{ teachers|length }}</b></small>
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
-                    <button type="button" class="btn btn-warning text-dark fw-bold px-3 py-2 d-flex align-items-center gap-1 shadow-sm"
+                    <button type="button" class="btn btn-primary text-white fw-bold px-3 py-2 d-flex align-items-center gap-1 shadow-sm"
                         style="border-radius:10px;" onclick="openExemptionModal('', '')">
                         <i class="bi bi-calendar2-check-fill"></i> Sababli Kelmaslik
                     </button>
                     {% if is_admin %}
                     <a href="{% url 'admin_manager_create' %}"
-                        class="btn btn-warning text-dark fw-bold px-3 py-2 d-flex align-items-center gap-1 shadow-sm"
+                        class="btn btn-primary text-white fw-bold px-3 py-2 d-flex align-items-center gap-1 shadow-sm"
                         style="border-radius:10px;">
                         <i class="bi bi-person-badge-fill"></i> + Menejer
                     </a>
@@ -492,8 +493,8 @@
                         class="nav-link active fw-bold py-2 px-2 w-100 d-flex align-items-center justify-content-center gap-2 text-nowrap"
                         id="managers-tab" data-bs-toggle="tab" data-bs-target="#managers-pane" type="button" role="tab"
                         style="white-space:nowrap;">
-                        <i class="bi bi-briefcase-fill text-warning"></i> <span>Menejerlar</span>
-                        <span class="badge bg-warning text-dark rounded-pill">{{ managers|length }}</span>
+                        <i class="bi bi-briefcase-fill text-primary"></i> <span>Menejerlar</span>
+                        <span class="badge bg-primary text-white rounded-pill">{{ managers|length }}</span>
                     </button>
                 </li>
                 <li class="nav-item flex-fill" role="presentation" style="flex:1 1 0; min-width:0;">
@@ -513,20 +514,21 @@
                 <div class="tab-pane fade show active" id="managers-pane" role="tabpanel">
                     {% for manager in managers %}
                     <div class="teacher-card p-3 mb-3 rounded-3"
-                        style="background: rgba(255, 255, 255, 0.95); border: 1.5px solid rgba(245, 158, 11, 0.3); box-shadow: 0 4px 14px rgba(245, 158, 11, 0.08);">
+                        style="background: rgba(255, 255, 255, 0.95); border: 1.5px solid rgba(37, 99, 235, 0.25); box-shadow: 0 4px 14px #eff6ff;">
                         <div class="d-flex align-items-center justify-content-between mb-2">
                             <div class="d-flex align-items-center gap-3">
                                 <div class="position-relative">
                                     {% if manager.photo %}
-                                    <img src="{{ manager.photo.url }}" alt="{{ manager.first_name }}"
-                                        style="width: 50px; height: 50px; border-radius: 14px; object-fit: cover; border: 2px solid #f59e0b; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
+                                    <img src="{{ manager.photo.url }}" alt="{{ manager.first_name }} {{ manager.last_name }}"
+                                        onerror="humoAvatarFallback(this, '{{ manager.first_name|slice:':1'|escapejs }}{{ manager.last_name|slice:':1'|escapejs }}')"
+                                        style="width: 50px; height: 50px; border-radius: 14px; object-fit: cover; border: 2px solid #2563eb; box-shadow: 0 1px 3px rgba(15,23,42,0.08);">
                                     <span class="position-absolute bottom-0 end-0 badge rounded-pill bg-success p-1"
                                         title="Face ID faol"><i class="bi bi-check"
                                             style="font-size:0.6rem;"></i></span>
                                     {% else %}
                                     <div
-                                        style="background: linear-gradient(135deg, #f59e0b, #d97706); border-radius: 14px; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; font-size: 1.2rem; box-shadow: 0 4px 10px rgba(245,158,11,0.3);">
-                                        {{ manager.last_name|slice:":1" }}{{ manager.first_name|slice:":1" }}
+                                        style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 14px; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; color: #1d4ed8; font-weight: 700; font-size: 1.1rem;">
+                                        {{ manager.first_name|slice:":1"|upper }}{{ manager.last_name|slice:":1"|upper }}
                                     </div>
                                     <span class="position-absolute bottom-0 end-0 badge rounded-pill bg-danger p-1"
                                         title="Yuz rasmi yuklanmagan"><i class="bi bi-camera"
@@ -537,7 +539,7 @@
                                     <div class="d-flex align-items-center gap-2">
                                         <span class="fw-bold text-dark fs-6">{{ manager.first_name }} {{ manager.last_name }}</span>
                                         <span
-                                            class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-30 rounded-pill px-2 py-0 small fw-bold">Menejer</span>
+                                            class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-0 small fw-bold">Menejer</span>
                                     </div>
                                     {% if manager.phone %}
                                     <small><a href="tel:{{ manager.phone_tel|default:manager.phone }}" class="text-decoration-none text-muted" title="Qo'ng'iroq qilish"><i class="bi bi-telephone-fill me-1 text-success"></i>{{ manager.phone }}</a></small>
@@ -549,7 +551,7 @@
 
                             <div class="d-flex gap-1">
                                 {% if manager.user %}
-                                <button type="button" class="btn btn-sm btn-outline-warning btn-icon-circle"
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-icon-circle"
                                     onclick="openExemptionModal('{{ manager.user.id }}')"
                                     title="Sababli kelmaslik (Face ID istisno)">
                                     <i class="bi bi-calendar2-check"></i>
@@ -620,7 +622,7 @@
                     {% if is_admin %}
                     <!-- Global switch -->
                     <div class="p-2 mb-3 rounded-2"
-                        style="background: linear-gradient(135deg, rgba(99,102,241,0.07), rgba(139,92,246,0.07)); border: 1px solid rgba(0,0,0,0.06);">
+                        style="background: linear-gradient(135deg, #eff6ff, rgba(37, 99, 235, 0.16)); border: 1px solid rgba(0,0,0,0.06);">
                         <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
                             <div class="d-flex align-items-center gap-1">
                                 <i class="bi bi-toggles fs-6 text-primary"></i>
@@ -658,15 +660,16 @@
                             <div class="d-flex align-items-center gap-3">
                                 <div class="position-relative">
                                     {% if teacher.photo %}
-                                    <img src="{{ teacher.photo.url }}" alt="{{ teacher.first_name }}"
-                                        style="width: 50px; height: 50px; border-radius: 14px; object-fit: cover; border: 2px solid #10b981; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
+                                    <img src="{{ teacher.photo.url }}" alt="{{ teacher.first_name }} {{ teacher.last_name }}"
+                                        onerror="humoAvatarFallback(this, '{{ teacher.first_name|slice:':1'|escapejs }}{{ teacher.last_name|slice:':1'|escapejs }}')"
+                                        style="width: 50px; height: 50px; border-radius: 14px; object-fit: cover; border: 2px solid #2563eb; box-shadow: 0 1px 3px rgba(15,23,42,0.08);">
                                     <span class="position-absolute bottom-0 end-0 badge rounded-pill bg-success p-1"
                                         title="Face ID faol"><i class="bi bi-check"
                                             style="font-size:0.6rem;"></i></span>
                                     {% else %}
                                     <div
-                                        style="background: linear-gradient(135deg, #10b981, #059669); border-radius: 14px; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; font-size: 1.2rem; box-shadow: 0 4px 10px rgba(16,185,129,0.3);">
-                                        {{ teacher.last_name|slice:":1" }}{{ teacher.first_name|slice:":1" }}
+                                        style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 14px; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; color: #1d4ed8; font-weight: 700; font-size: 1.1rem;">
+                                        {{ teacher.first_name|slice:":1"|upper }}{{ teacher.last_name|slice:":1"|upper }}
                                     </div>
                                     <span class="position-absolute bottom-0 end-0 badge rounded-pill bg-danger p-1"
                                         title="Yuz rasmi yuklanmagan"><i class="bi bi-camera"
@@ -695,7 +698,7 @@
                                     <i class="bi bi-calendar-week"></i>
                                 </button>
                                 {% if teacher.user %}
-                                <button type="button" class="btn btn-sm btn-outline-warning btn-icon-circle"
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-icon-circle"
                                     onclick="openExemptionModal('{{ teacher.user.id }}')"
                                     title="Sababli kelmaslik (Face ID istisno)">
                                     <i class="bi bi-calendar2-check"></i>
@@ -952,7 +955,7 @@
             <div class="modal-body p-3 p-md-4">
                 <!-- Tezkor Shablon Tugmalari -->
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 p-2 rounded-3 bg-light border">
-                    <span class="small fw-bold text-muted"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Tezkor shablon:</span>
+                    <span class="small fw-bold text-muted"><i class="bi bi-lightning-charge-fill text-primary me-1"></i>Tezkor shablon:</span>
                     <div class="d-flex gap-1 flex-wrap">
                         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 fw-semibold" style="font-size:0.72rem;" onclick="applyModalPreset('odd')">
                             Toq kunlar (Du,Chor,Ju)
@@ -1053,7 +1056,7 @@ function renderModalScheduleRows(schedules) {
         '<span class="badge bg-primary">Chor</span>',
         '<span class="badge bg-info text-dark">Pay</span>',
         '<span class="badge bg-primary">Ju</span>',
-        '<span class="badge bg-warning text-dark">Sha</span>',
+        '<span class="badge bg-primary text-white">Sha</span>',
         '<span class="badge bg-danger">Yak</span>'
     ];
 

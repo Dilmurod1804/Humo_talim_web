@@ -8,24 +8,25 @@
             <div class="text-center mb-4">
                 <div class="position-relative d-inline-block">
                     {% if manager.photo %}
-                    <img src="{{ manager.photo.url }}" alt="{{ manager.first_name }}" style="width: 80px; height: 80px; border-radius: 22px; object-fit: cover; border: 3px solid #f59e0b; box-shadow: 0 8px 24px rgba(245,158,11,0.3);">
+                    <img src="{{ manager.photo.url }}" alt="{{ manager.first_name }} {{ manager.last_name }}"
+                         onerror="humoAvatarFallback(this, '{{ manager.first_name|slice:':1'|escapejs }}{{ manager.last_name|slice:':1'|escapejs }}')"
+                         style="width: 80px; height: 80px; border-radius: 16px; object-fit: cover; border: 2px solid #2563eb; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);">
                     {% else %}
-                    <div style="background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:22px;width:80px;height:80px;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 8px 24px rgba(245,158,11,0.35);">
-                        <i class="bi bi-briefcase-fill text-white fs-2"></i>
+                    <div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:16px;width:80px;height:80px;display:flex;align-items:center;justify-content:center;margin:0 auto;color:#1d4ed8;font-weight:700;font-size:1.6rem;">
+                        {{ manager.first_name|slice:":1"|upper }}{{ manager.last_name|slice:":1"|upper }}
                     </div>
                     {% endif %}
                 </div>
                 <h3 class="fw-black text-dark mt-3 mb-1">{{ manager.first_name }} {{ manager.last_name }}</h3>
-                <span class="badge bg-warning text-dark rounded-pill px-3 py-1 fw-bold">Menejer Profili</span>
+                <span class="badge bg-primary text-white rounded-pill px-3 py-1 fw-bold">Menejer Profili</span>
             </div>
 
             <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
                 {% if is_admin and branches %}
                 <div class="mb-3">
-                    <label class="form-label fw-semibold small text-dark"><i class="bi bi-building text-warning me-1"></i>Biriktirilgan filial</label>
-                    <select name="branch_id" class="form-select">
-                        <option value="">— Barcha filiallar (cheklovsiz) —</option>
+                    <label class="form-label fw-semibold small text-dark"><i class="bi bi-building text-primary me-1"></i>Biriktirilgan filial *</label>
+                    <select name="branch_id" class="form-select" required>
                         {% for br in branches %}
                         <option value="{{ br.id }}" {% if manager.branch_id == br.id %}selected{% endif %}>{{ br.name }}</option>
                         {% endfor %}
@@ -155,15 +156,20 @@
                     </div>
                 </div>
 
-                <!-- Login va yangi parol -->
-                <div class="p-3 mb-4 rounded-3 border" style="background: rgba(15, 23, 42, 0.03);">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-muted small">Tizimga kirish logini:</span>
-                        <strong class="text-primary font-monospace">{{ manager.generated_login }}</strong>
+                <!-- Login, yangi parol va faollik holati -->
+                <div class="p-3 mb-4 rounded-3 border" style="background: #f8fafc;">
+                    <input type="hidden" name="is_active_present" value="1">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold text-dark">Tizimga kirish logini (username):</label>
+                        <input type="text" name="username" class="form-control form-control-sm font-monospace" value="{{ manager.user.username }}" required>
                     </div>
-                    <div>
-                        <label class="form-label small fw-semibold text-dark">Yangi parol (agar o'zgartirmoqchi bo'lsangiz):</label>
-                        <input type="text" name="new_password" class="form-control form-control-sm font-monospace" placeholder="Yangi parol kiriting yoki bo'sh qoldiring">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-dark">Yangi parol (reset / o'zgartirish uchun):</label>
+                        <input type="password" name="new_password" class="form-control form-control-sm font-monospace" placeholder="O'zgartirmaslik uchun bo'sh qoldiring" autocomplete="new-password">
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="is_active" value="1" id="mgrEditActive" {% if manager.is_active and manager.user.is_active %}checked{% endif %}>
+                        <label class="form-check-label small fw-semibold text-dark" for="mgrEditActive">Hisob faol (bloklanmagan)</label>
                     </div>
                 </div>
 
@@ -172,7 +178,7 @@
                         Bekor qilish
                     </a>
                     <button type="submit" class="btn fw-bold text-white rounded-pill px-5 flex-grow-1"
-                            style="background:linear-gradient(135deg,#f59e0b,#d97706);border:none;box-shadow:0 4px 15px rgba(245,158,11,0.35);">
+                            style="background:linear-gradient(135deg, #2563eb, #1d4ed8);border:none;box-shadow:0 4px 15px rgba(37, 99, 235, 0.25);">
                         <i class="bi bi-check-circle-fill me-1"></i> Saqlash
                     </button>
                 </div>

@@ -11,18 +11,18 @@
     </div>
 
     <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn btn-warning text-dark rounded-pill px-3 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#absenceExemptionModal">
+        <button type="button" class="btn btn-primary text-white rounded-pill px-3 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#absenceExemptionModal">
             <i class="bi bi-calendar-x me-1"></i> Sababli Kelmaslik Kiritish
         </button>
         {% if is_admin %}
         <a href="{% url 'admin_face_id_sync_staff' %}" class="btn btn-light text-dark rounded-pill px-3 fw-semibold shadow-sm" title="Barcha xodimlarni Face ID tizimiga sinxronlash">
             <i class="bi bi-arrow-repeat me-1"></i> Xodimlarni Sinxronlash
         </a>
-        <a href="{% url 'admin_face_id_settings' %}" class="btn btn-outline-light rounded-pill px-3 fw-semibold shadow-sm">
+        <a href="{% url 'admin_face_id_settings' %}" class="btn btn-outline-primary rounded-pill px-3 fw-semibold shadow-sm">
             <i class="bi bi-sliders me-1"></i> Sozlamalar
         </a>
         {% endif %}
-        <a href="{% url 'face_id_terminal' %}" target="_blank" class="btn btn-info text-white rounded-pill px-3 fw-semibold shadow-sm" style="background:linear-gradient(135deg,#06b6d4,#0891b2); border:none;">
+        <a href="{% url 'face_id_terminal' %}" target="_blank" class="btn btn-info text-white rounded-pill px-3 fw-semibold shadow-sm" style="background:linear-gradient(135deg, #2563eb, #1d4ed8); border:none;">
             <i class="bi bi-qr-code-scan me-1"></i> Skaner Terminali
         </a>
         {% if is_admin %}
@@ -60,11 +60,11 @@
         </div>
     </div>
     <div class="col-6 col-lg-3">
-        <div class="glass-card p-3 p-md-4 text-center h-100" style="background:rgba(255,255,255,0.92); border:1.5px solid #f59e0b;">
-            <div class="text-warning small fw-semibold mb-1">
-                <i class="bi bi-shield-check me-1 text-warning"></i> Sababli Kelmagan
+        <div class="glass-card p-3 p-md-4 text-center h-100" style="background:rgba(255,255,255,0.92); border:1.5px solid #2563eb;">
+            <div class="text-primary small fw-semibold mb-1">
+                <i class="bi bi-shield-check me-1 text-primary"></i> Sababli Kelmagan
             </div>
-            <h3 class="fw-black text-warning mb-0">{{ excused_scans }} <small class="fs-6 text-muted font-normal">istisno</small></h3>
+            <h3 class="fw-black text-primary mb-0">{{ excused_scans }} <small class="fs-6 text-muted font-normal">istisno</small></h3>
         </div>
     </div>
 </div>
@@ -94,18 +94,18 @@
     <div class="tab-pane fade show active" id="tab-logs" role="tabpanel">
 
         <!-- ══════ FILTR PANEL ══════ -->
-        <div class="glass-card p-3 mb-4" style="background: rgba(255,255,255,0.2); border: 1.5px solid rgba(255,255,255,0.35);">
+        <div class="glass-card p-3 mb-4" style="background: #ffffff; border: 1.5px solid #dbeafe;">
             <form method="get" action="{% url 'admin_face_id_logs' %}" class="row g-2 align-items-center">
                 
                 <!-- Tezkor Davr Tugmalari -->
                 <div class="col-12 col-md-4 d-flex gap-1">
-                    <a href="{% url 'admin_face_id_logs' %}?period=today" class="btn btn-sm rounded-pill flex-grow-1 fw-bold {% if filter_period == 'today' %}btn-light shadow-sm{% else %}btn-outline-light{% endif %}">
+                    <a href="{% url 'admin_face_id_logs' %}?period=today" class="btn btn-sm rounded-pill flex-grow-1 fw-bold {% if filter_period == 'today' %}btn-primary text-white shadow-sm{% else %}btn-outline-primary{% endif %}">
                         Bugun
                     </a>
-                    <a href="{% url 'admin_face_id_logs' %}?period=month" class="btn btn-sm rounded-pill flex-grow-1 fw-bold {% if filter_period == 'month' %}btn-light shadow-sm{% else %}btn-outline-light{% endif %}">
+                    <a href="{% url 'admin_face_id_logs' %}?period=month" class="btn btn-sm rounded-pill flex-grow-1 fw-bold {% if filter_period == 'month' %}btn-primary text-white shadow-sm{% else %}btn-outline-primary{% endif %}">
                         Shu oy
                     </a>
-                    <a href="{% url 'admin_face_id_logs' %}?period=all" class="btn btn-sm rounded-pill flex-grow-1 fw-bold {% if filter_period == 'all' %}btn-light shadow-sm{% else %}btn-outline-light{% endif %}">
+                    <a href="{% url 'admin_face_id_logs' %}?period=all" class="btn btn-sm rounded-pill flex-grow-1 fw-bold {% if filter_period == 'all' %}btn-primary text-white shadow-sm{% else %}btn-outline-primary{% endif %}">
                         Barchasi
                     </a>
                 </div>
@@ -135,7 +135,7 @@
                 </div>
 
                 <div class="col-6 col-md-1">
-                    <a href="{% url 'admin_face_id_logs' %}" class="btn btn-sm btn-outline-light rounded-pill w-100" title="Filtrni tozalash">
+                    <a href="{% url 'admin_face_id_logs' %}" class="btn btn-sm btn-outline-primary rounded-pill w-100" title="Filtrni tozalash">
                         <i class="bi bi-x-circle"></i>
                     </a>
                 </div>
@@ -144,13 +144,13 @@
 
         {% if exemptions %}
         <!-- ══════ SABABLI KELMAGANLAR (ISTISNOLAR) JADVALI ══════ -->
-        <div class="glass-card mb-4 p-3 rounded-4 shadow-sm" style="background: rgba(254, 243, 199, 0.95); border: 1.5px solid #f59e0b;">
+        <div class="glass-card mb-4 p-3 rounded-4 shadow-sm" style="background: #eff6ff; border: 1.5px solid #2563eb;">
             <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-shield-check text-warning fs-5"></i>
+                    <i class="bi bi-shield-check text-primary fs-5"></i>
                     <h6 class="fw-bold mb-0 text-dark">Sababli Kelmagan Xodimlar (Face ID Istisnolari) — {{ exemptions|length }} ta</h6>
                 </div>
-                <button type="button" class="btn btn-sm btn-warning text-dark rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#absenceExemptionModal">
+                <button type="button" class="btn btn-sm btn-primary text-white rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#absenceExemptionModal">
                     <i class="bi bi-plus-lg me-1"></i> Yangi Istisno Qo'shish
                 </button>
             </div>
@@ -211,10 +211,12 @@
                             <td class="ps-4">
                                 <div class="d-flex align-items-center gap-3">
                                     {% if log.user.staff_profile and log.user.staff_profile.photo %}
-                                    <img src="{{ log.user.staff_profile.photo.url }}" alt="Avatar" style="width: 44px; height: 44px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+                                    <img src="{{ log.user.staff_profile.photo.url }}" alt="{{ log.user.staff_full_name }}"
+                                         onerror="humoAvatarFallback(this, '{{ log.user.staff_full_name|slice:':2'|escapejs }}')"
+                                         style="width: 44px; height: 44px; border-radius: 12px; object-fit: cover; box-shadow: 0 1px 3px rgba(15,23,42,0.08);">
                                     {% else %}
-                                    <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold;">
-                                        {{ log.user.username|slice:":2"|upper }}
+                                    <div style="width: 44px; height: 44px; border-radius: 12px; background: #eff6ff; color: #1d4ed8; border: 1.5px solid #bfdbfe; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                                        {{ log.user.staff_full_name|slice:":2"|upper }}
                                     </div>
                                     {% endif %}
                                     <div>
@@ -226,7 +228,7 @@
 
                             <td>
                                 {% if log.user.role == 'manager' %}
-                                <span class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-30 rounded-pill px-3 py-1 fw-bold">Menejer</span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-bold">Menejer</span>
                                 {% elif log.user.role == 'teacher' %}
                                 <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-1 fw-bold">O'qituvchi</span>
                                 {% else %}
@@ -240,7 +242,7 @@
 
                             <td>
                                 {% if log.check_in_time %}
-                                <span class="badge bg-dark rounded-pill px-3 py-1 fw-mono fs-6">
+                                <span class="badge bg-primary rounded-pill px-3 py-1 fw-mono fs-6">
                                     <i class="bi bi-box-arrow-in-right text-success me-1"></i>{{ log.check_in_time|time:"H:i:s" }}
                                 </span>
                                 {% else %}
@@ -250,7 +252,7 @@
 
                             <td>
                                 {% if log.check_out_time %}
-                                <span class="badge bg-dark rounded-pill px-3 py-1 fw-mono fs-6">
+                                <span class="badge bg-primary rounded-pill px-3 py-1 fw-mono fs-6">
                                     <i class="bi bi-box-arrow-right text-info me-1"></i>{{ log.check_out_time|time:"H:i:s" }}
                                 </span>
                                 {% else %}
@@ -260,8 +262,8 @@
 
                             <td>
                                 {% if log.status == 'excused' %}
-                                <span class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-30 rounded-pill px-3 py-1 fw-bold text-dark">
-                                    <i class="bi bi-shield-check me-1 text-warning"></i>Sababli
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-bold text-dark">
+                                    <i class="bi bi-shield-check me-1 text-primary"></i>Sababli
                                 </span>
                                 {% elif log.is_late %}
                                 <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 rounded-pill px-3 py-1 fw-bold">
@@ -307,7 +309,9 @@
                             <td class="text-end pe-4">
                                 {% if log.verified_photo %}
                                 <a href="{{ log.verified_photo.url }}" target="_blank" title="Scan qilingan fotosuratni ko'rish">
-                                    <img src="{{ log.verified_photo.url }}" alt="Scan" style="width: 42px; height: 42px; border-radius: 10px; object-fit: cover; border: 2px solid #06b6d4;">
+                                    <img src="{{ log.verified_photo.url }}" alt="Scan"
+                                         onerror="humoAvatarFallback(this, '{{ log.user.staff_full_name|slice:':2'|escapejs }}')"
+                                         style="width: 42px; height: 42px; border-radius: 10px; object-fit: cover; border: 1.5px solid #bfdbfe;">
                                 </a>
                                 {% else %}
                                 <span class="text-muted small">—</span>
@@ -344,7 +348,7 @@
     <!-- ══════════════════════════════════════════════════════════ -->
     <div class="tab-pane fade" id="tab-staff" role="tabpanel">
         
-        <div class="alert alert-info border-0 rounded-4 p-3 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:rgba(6,182,212,0.12); color:#0891b2;">
+        <div class="alert alert-info border-0 rounded-4 p-3 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">
             <div class="d-flex align-items-center gap-2">
                 <i class="bi bi-info-circle-fill fs-4 text-cyan"></i>
                 <div>
@@ -376,10 +380,12 @@
                             <td class="ps-4">
                                 <div class="d-flex align-items-center gap-3">
                                     {% if st.photo_url %}
-                                    <img src="{{ st.photo_url }}" alt="{{ st.full_name }}" style="width: 48px; height: 48px; border-radius: 14px; object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+                                    <img src="{{ st.photo_url }}" alt="{{ st.full_name }}"
+                                         onerror="humoAvatarFallback(this, '{{ st.full_name|slice:':2'|escapejs }}')"
+                                         style="width: 48px; height: 48px; border-radius: 14px; object-fit: cover; box-shadow: 0 1px 3px rgba(15,23,42,0.08);">
                                     {% else %}
-                                    <div style="width: 48px; height: 48px; border-radius: 14px; background: #e2e8f0; color: #94a3b8; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
-                                        <i class="bi bi-person"></i>
+                                    <div style="width: 48px; height: 48px; border-radius: 14px; background: #eff6ff; color: #1d4ed8; border: 1.5px solid #bfdbfe; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem;">
+                                        {{ st.full_name|slice:":2"|upper }}
                                     </div>
                                     {% endif %}
                                     <div>
@@ -391,7 +397,7 @@
 
                             <td>
                                 {% if st.role == 'manager' %}
-                                <span class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-30 rounded-pill px-3 py-1 fw-bold">Menejer</span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-bold">Menejer</span>
                                 {% else %}
                                 <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-1 fw-bold">O'qituvchi</span>
                                 {% endif %}
@@ -419,7 +425,7 @@
                                     <i class="bi bi-check-circle-fill me-1"></i>Face ID Faol (OK)
                                 </span>
                                 {% elif st.has_photo %}
-                                <span class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-30 rounded-pill px-3 py-1 fw-bold">
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-bold">
                                     <i class="bi bi-exclamation-triangle-fill me-1"></i>Yuz aniq emas
                                 </span>
                                 {% else %}
@@ -431,14 +437,14 @@
 
                             <td class="text-end pe-4">
                                 {% if st.user_id %}
-                                <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-semibold me-1 shadow-sm"
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold me-1 shadow-sm"
                                         onclick="openExemptionModal('{{ st.user_id }}')">
                                     <i class="bi bi-calendar-x me-1"></i> Sababli
                                 </button>
                                 {% endif %}
                                 <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold shadow-sm"
                                         onclick="openEnrollModal('{{ st.role }}', '{{ st.id }}', '{{ st.full_name }}', '{{ st.photo_url }}')"
-                                        style="background:linear-gradient(135deg, #06b6d4, #3b82f6); border:none;">
+                                        style="background:linear-gradient(135deg, #2563eb, #1d4ed8); border:none;">
                                     <i class="bi bi-camera-fill me-1"></i> Yuzni Biriktirish
                                 </button>
                             </td>
@@ -464,7 +470,7 @@
 <div class="modal fade" id="enrollFaceModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
-            <div class="modal-header text-white" style="background:linear-gradient(135deg, #06b6d4, #3b82f6);">
+            <div class="modal-header text-white" style="background:linear-gradient(135deg, #2563eb, #1d4ed8);">
                 <h5 class="modal-title fw-bold">
                     <i class="bi bi-person-bounding-box me-2"></i>Face ID Yuzini Biriktirish
                 </h5>
@@ -497,7 +503,7 @@
                         <canvas id="enrollCanvas" style="display:none;"></canvas>
                         
                         <!-- Oval yuz ramkasi -->
-                        <div style="position:absolute; inset:12%; border:2.5px dashed rgba(6,182,212,0.85); border-radius:50%; pointer-events:none; box-shadow:0 0 20px rgba(6,182,212,0.3);"></div>
+                        <div style="position:absolute; inset:12%; border:2.5px dashed rgba(37, 99, 235, 0.25); border-radius:50%; pointer-events:none; box-shadow:0 0 20px rgba(37, 99, 235, 0.25);"></div>
                     </div>
                     
                     <button type="button" class="btn btn-info text-white w-100 rounded-pill py-2 fw-bold shadow-sm" id="snapBtn" onclick="takeSnapshotAndUpload()">

@@ -86,14 +86,14 @@
         <!-- Qayta chaqiruv -->
         <div class="col-6 col-md-3">
             <a href="?month={{ current_month }}{% if selected_group_id %}&group_id={{ selected_group_id }}{% endif %}&status=no_answer" class="text-decoration-none">
-                <div class="card border-0 shadow-sm rounded-4 p-3 h-100 transition-hover {% if selected_status == 'no_answer' %}border-start border-4 border-warning bg-warning-subtle{% else %}bg-white{% endif %}">
+                <div class="card border-0 shadow-sm rounded-4 p-3 h-100 transition-hover {% if selected_status == 'no_answer' %}border-start border-4 border-primary bg-primary-subtle{% else %}bg-white{% endif %}">
                     <div class="d-flex align-items-center justify-content-between mb-2">
                         <span class="text-muted small fw-bold text-uppercase">Qayta chaqiruv</span>
-                        <div style="width:36px;height:36px;border-radius:10px;background:#fef3c7;display:flex;align-items:center;justify-content:center;">
-                            <i class="bi bi-telephone-x-fill text-warning"></i>
+                        <div style="width:36px;height:36px;border-radius:10px;background:#eff6ff;display:flex;align-items:center;justify-content:center;">
+                            <i class="bi bi-telephone-x-fill text-primary"></i>
                         </div>
                     </div>
-                    <h3 class="fw-black text-warning mb-0" id="statCountNoAnswer">{{ counts.no_answer }}</h3>
+                    <h3 class="fw-black text-primary mb-0" id="statCountNoAnswer">{{ counts.no_answer }}</h3>
                     <small class="text-muted" style="font-size:0.75rem;">Javob bermagan / qayta qo'ng'iroq</small>
                 </div>
             </a>
@@ -266,7 +266,7 @@
                                         <i class="bi bi-check-circle-fill me-1"></i> Xabar qilindi
                                     </span>
                                 {% elif item.call_status == 'no_answer' %}
-                                    <span class="badge bg-warning text-dark px-2 py-1">
+                                    <span class="badge bg-primary text-white px-2 py-1">
                                         <i class="bi bi-telephone-x-fill me-1"></i> Qayta chaqiruv
                                     </span>
                                 {% else %}
@@ -300,7 +300,7 @@
                                 </button>
 
                                 <!-- Tugma 2: Qayta chaqiruv -->
-                                <button type="button" class="btn btn-sm btn-warning text-dark fw-bold d-inline-flex align-items-center gap-1 rounded-2 action-btn shadow-2xs"
+                                <button type="button" class="btn btn-sm btn-primary text-white fw-bold d-inline-flex align-items-center gap-1 rounded-2 action-btn shadow-2xs"
                                         onclick="updateCallStatus({{ item.student_id }}, 'no_answer')"
                                         title="Javob bermadi, qayta qo'ng'iroq qilish kerak">
                                     <i class="bi bi-arrow-repeat"></i>
@@ -372,7 +372,7 @@
 
 <!-- Toast Container -->
 <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
-    <div id="statusToast" class="toast align-items-center text-white bg-dark border-0 shadow-lg rounded-3" role="alert" aria-live="assertive" aria-atomic="true">
+    <div id="statusToast" class="toast align-items-center text-white bg-primary border-0 shadow-lg rounded-3" role="alert" aria-live="assertive" aria-atomic="true">
         <div class="d-flex">
             <div class="toast-body" id="toastMessage">
                 Holat muvaffaqiyatli yangilandi.
@@ -393,7 +393,7 @@ function showToast(message, isSuccess = true) {
     if (!toastEl || !toastBody) return;
 
     toastBody.innerHTML = (isSuccess ? '<i class="bi bi-check-circle-fill text-success me-1"></i> ' : '<i class="bi bi-exclamation-triangle-fill text-danger me-1"></i> ') + message;
-    toastEl.className = `toast align-items-center text-white ${isSuccess ? 'bg-dark' : 'bg-danger'} border-0 shadow-lg rounded-3`;
+    toastEl.className = `toast align-items-center text-white ${isSuccess ? 'bg-primary' : 'bg-danger'} border-0 shadow-lg rounded-3`;
     const toast = new bootstrap.Toast(toastEl, { delay: 3000 });
     toast.show();
 }
@@ -430,7 +430,7 @@ function updateCallStatus(studentId, newStatus, note = null) {
                         rowEl.className = 'debtor-row table-success-subtle';
                     }
                 } else if (data.status === 'no_answer') {
-                    badgeEl.innerHTML = '<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-telephone-x-fill me-1"></i> Qayta chaqiruv</span>';
+                    badgeEl.innerHTML = '<span class="badge bg-primary text-white px-2 py-1"><i class="bi bi-telephone-x-fill me-1"></i> Qayta chaqiruv</span>';
                     if (rowEl) {
                         rowEl.className = 'debtor-row table-warning-subtle';
                     }

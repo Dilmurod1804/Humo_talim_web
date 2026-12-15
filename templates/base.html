@@ -14,28 +14,27 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <!-- Custom CSS -->
     {% load static %}
-    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261015-01">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261215-minimalblue">
 
     <style>
-        /* ════════════════ NAVBAR 2-TIER LAYOUT ════════════════ */
+        /* ════════════════ NAVBAR 2-TIER WHITE + BLUE LAYOUT ════════════════ */
         .glass-nav {
-            background: rgba(15, 23, 42, 0.95) !important;
-            backdrop-filter: blur(16px) !important;
-            -webkit-backdrop-filter: blur(16px) !important;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
-            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35) !important;
+            background: #ffffff !important;
+            border-bottom: 1px solid #dbeafe !important;
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.08) !important;
             z-index: 1030;
         }
 
-        /* Top row */
+        /* Top row: Royal Blue Brand Header */
         .navbar-top-row {
-            min-height: 52px;
+            min-height: 54px;
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%) !important;
         }
 
-        /* Sub-navbar row */
+        /* Sub-navbar row: Crisp White Surface with Soft Blue Pills */
         .sub-navbar-row {
-            background: rgba(10, 15, 30, 0.65) !important;
-            border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+            background: #ffffff !important;
+            border-top: 1px solid #dbeafe !important;
         }
 
         /* Nav scroll container */
@@ -53,7 +52,7 @@
             flex-wrap: wrap;
             align-items: center;
             gap: 6px;
-            padding: 3px 0;
+            padding: 4px 0;
             width: 100%;
         }
 
@@ -61,36 +60,42 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            padding: 5px 11px;
+            padding: 6px 12px;
             border-radius: 50px;
-            font-size: 0.77rem;
+            font-size: 0.78rem;
             font-weight: 600;
-            color: rgba(255, 255, 255, 0.9);
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #1e3a8a !important;
+            background: #eff6ff !important;
+            border: 1px solid #dbeafe !important;
             text-decoration: none;
             transition: all 0.2s ease;
             white-space: nowrap;
             line-height: 1.25;
         }
+        .quick-nav-link i {
+            color: #2563eb !important;
+        }
         .quick-nav-link:hover {
-            color: #fff;
-            background: rgba(255, 255, 255, 0.2);
-            border-color: rgba(255, 255, 255, 0.3);
+            color: #1d4ed8 !important;
+            background: #dbeafe !important;
+            border-color: #bfdbfe !important;
             transform: translateY(-1px);
         }
         .quick-nav-link.active {
-            color: #fff;
-            background: linear-gradient(135deg, #06b6d4, #3b82f6);
-            border-color: transparent;
-            box-shadow: 0 4px 12px rgba(6, 182, 212, 0.35);
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+            border-color: #2563eb !important;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+        }
+        .quick-nav-link.active i {
+            color: #ffffff !important;
         }
 
         .user-chip {
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.35);
             border-radius: 50px;
-            color: #fff;
+            color: #ffffff;
             font-size: 0.8rem;
             padding: 4px 12px;
             white-space: nowrap;
@@ -99,8 +104,8 @@
         /* Mobile specific */
         @media (max-width: 991.98px) {
             .sub-navbar-row {
-                background: rgba(15, 23, 42, 0.98) !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+                background: #ffffff !important;
+                border-top: 1px solid #dbeafe !important;
                 max-height: calc(100vh - 60px);
                 overflow-y: auto;
             }
@@ -164,19 +169,19 @@
 
         <!-- Right: Branch Switcher, Admin / User Chip & Logout (and Burger Toggle on Mobile) -->
         <div class="d-flex align-items-center gap-2 flex-nowrap ms-auto">
-            {% if can_switch_branch and all_branches %}
+            {% if is_global_admin and can_switch_branch and all_branches %}
             <div class="dropdown">
                 <button class="btn btn-sm rounded-pill px-3 dropdown-toggle d-inline-flex align-items-center gap-1 shadow-sm"
                         type="button" id="branchSwitcherDropdown" data-bs-toggle="dropdown" aria-expanded="false"
-                        style="background:{% if active_branch %}linear-gradient(135deg, rgba(16,185,129,0.35), rgba(6,182,212,0.35)){% else %}rgba(99,102,241,0.32){% endif %}; border:1px solid {% if active_branch %}rgba(16,185,129,0.65){% else %}rgba(129,140,248,0.6){% endif %}; color:#fff; font-weight:600; font-size:.78rem; white-space:nowrap;">
-                    <i class="bi {% if active_branch %}bi-building-fill text-info{% else %}bi-globe2 text-warning{% endif %}"></i>
+                        style="background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.4); color:#ffffff; font-weight:600; font-size:.78rem; white-space:nowrap;">
+                    <i class="bi {% if active_branch %}bi-building-fill{% else %}bi-globe2{% endif %} text-white"></i>
                     <span class="d-none d-sm-inline">
                         {% if active_branch %}{{ active_branch.name|truncatechars:22 }}{% else %}Barcha filiallar{% endif %}
                     </span>
                 </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2 mt-2" aria-labelledby="branchSwitcherDropdown" style="min-width: 260px; z-index: 1060;">
+                <ul class="dropdown-menu dropdown-menu-end shadow-lg border rounded-4 p-2 mt-2" aria-labelledby="branchSwitcherDropdown" style="min-width: 260px; z-index: 1060; border-color:#dbeafe !important;">
                     <li class="px-2 py-1 text-muted small fw-bold text-uppercase" style="font-size:0.7rem; letter-spacing:0.5px;">
-                        <i class="bi bi-diagram-3 me-1"></i> Filialni tanlang
+                        <i class="bi bi-diagram-3 me-1 text-primary"></i> Filialni tanlang
                     </li>
                     <li><hr class="dropdown-divider my-1"></li>
                     <li>
@@ -206,46 +211,46 @@
             </div>
             {% elif locked_branch %}
             <span class="user-chip d-inline-flex align-items-center gap-1 py-1 px-3"
-                  style="background:rgba(16,185,129,0.2); border-color:rgba(16,185,129,0.45);"
+                  style="background:rgba(255,255,255,0.18); border-color:rgba(255,255,255,0.4);"
                   title="Siz biriktirilgan filial: {{ locked_branch.name }}">
-                <i class="bi bi-building-fill text-success"></i>
+                <i class="bi bi-building-fill text-white"></i>
                 <span class="d-none d-sm-inline fw-semibold" style="font-size:0.78rem;">{{ locked_branch.name|truncatechars:20 }}</span>
             </span>
             {% endif %}
 
             {% if is_admin %}
             <span class="user-chip d-inline-flex align-items-center gap-1 py-1 px-3">
-                <i class="bi bi-shield-lock-fill text-warning"></i>
+                <i class="bi bi-shield-lock-fill text-white"></i>
                 <span style="font-size:0.82rem;" class="fw-bold">Admin</span>
             </span>
             <a href="{% url 'admin_logout' %}"
                class="btn btn-sm rounded-pill px-3 text-center flex-shrink-0 d-inline-flex align-items-center gap-1 shadow-sm"
-               style="background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5);color:#fff;font-weight:600;font-size:.8rem;white-space:nowrap;">
+               style="background:#ffffff;border:1px solid #dbeafe;color:#1e3a8a;font-weight:700;font-size:.8rem;white-space:nowrap;">
                 <i class="bi bi-box-arrow-right"></i><span>Chiqish</span>
             </a>
             {% elif is_manager %}
             <a href="{% url 'manager_dashboard' %}" class="user-chip d-inline-flex align-items-center gap-1 py-1 px-3 text-decoration-none text-white" title="Menejer Kabineti ({{ user.username }})">
-                <i class="bi bi-briefcase-fill text-warning"></i>
+                <i class="bi bi-briefcase-fill text-white"></i>
                 <span style="font-size:0.82rem;" class="fw-bold">Menejer: {{ user.username|truncatechars:10 }}</span>
             </a>
             <a href="{% url 'logout' %}"
                class="btn btn-sm rounded-pill px-3 text-center flex-shrink-0 d-inline-flex align-items-center gap-1 shadow-sm"
-               style="background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5);color:#fff;font-weight:600;font-size:.8rem;white-space:nowrap;">
+               style="background:#ffffff;border:1px solid #dbeafe;color:#1e3a8a;font-weight:700;font-size:.8rem;white-space:nowrap;">
                 <i class="bi bi-box-arrow-right"></i><span>Chiqish</span>
             </a>
             {% elif user.is_authenticated %}
             <span class="user-chip d-inline-flex align-items-center gap-1 py-1 px-3" title="{{ user.username }}">
-                <i class="bi bi-person-circle text-info"></i>
+                <i class="bi bi-person-circle text-white"></i>
                 <span style="font-size:0.82rem;">{{ user.username|truncatechars:10 }}</span>
             </span>
             <a href="{% url 'logout' %}"
                class="btn btn-sm rounded-pill px-3 text-center flex-shrink-0 d-inline-flex align-items-center gap-1 shadow-sm"
-               style="background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5);color:#fff;font-weight:600;font-size:.8rem;white-space:nowrap;">
+               style="background:#ffffff;border:1px solid #dbeafe;color:#1e3a8a;font-weight:700;font-size:.8rem;white-space:nowrap;">
                 <i class="bi bi-box-arrow-right"></i><span>Chiqish</span>
             </a>
             {% else %}
-            <a href="{% url 'admin_login' %}" class="btn btn-sm rounded-pill px-3 text-white fw-semibold text-center flex-shrink-0"
-               style="background:rgba(99,102,241,0.35); border:1px solid rgba(99,102,241,0.6); font-size:0.8rem;white-space:nowrap;">
+            <a href="{% url 'admin_login' %}" class="btn btn-sm rounded-pill px-3 fw-bold text-center flex-shrink-0"
+               style="background:#ffffff; border:1px solid #dbeafe; color:#1e3a8a; font-size:0.8rem;white-space:nowrap;">
                 <i class="bi bi-lock-fill me-1"></i>Kirish
             </a>
             {% endif %}
@@ -272,7 +277,7 @@
                     <!-- 2. ADMIN VA MENEJER UCHUN ASOSIY OPERATSION BO'LIMLAR -->
                     {% if is_manager %}
                         <a href="{% url 'manager_dashboard' %}" class="quick-nav-link {% if '/manager/dashboard' in request.path %}active{% endif %}">
-                            <i class="bi bi-briefcase-fill text-warning me-1"></i><span>Menejer Kabineti</span>
+                            <i class="bi bi-briefcase-fill me-1"></i><span>Menejer Kabineti</span>
                         </a>
                     {% endif %}
 
@@ -285,52 +290,52 @@
                             <i class="bi bi-wallet2 me-1"></i><span>To'lovlar (Guruhlar)</span>
                         </a>
 
-                        <a href="{% url 'admin_payment_requests_monitoring' %}" class="quick-nav-link {% if 'monitoring' in request.path %}active{% endif %}" style="background:rgba(245,158,11,0.18); border-color:rgba(245,158,11,0.4);">
-                            <i class="bi bi-receipt text-warning me-1"></i><span>Onlayn To'lovlar (Cheklar)</span>
+                        <a href="{% url 'admin_payment_requests_monitoring' %}" class="quick-nav-link {% if 'monitoring' in request.path %}active{% endif %}">
+                            <i class="bi bi-receipt me-1"></i><span>Onlayn To'lovlar (Cheklar)</span>
                         </a>
 
-                        <a href="{% url 'call_center_debtors' %}" class="quick-nav-link {% if 'call-center' in request.path %}active{% endif %}" style="background:rgba(59,130,246,0.18); border-color:rgba(59,130,246,0.4);">
-                            <i class="bi bi-telephone-outbound text-primary me-1"></i><span>Call Center (Qarzdorlar)</span>
+                        <a href="{% url 'call_center_debtors' %}" class="quick-nav-link {% if 'call-center' in request.path %}active{% endif %}">
+                            <i class="bi bi-telephone-outbound me-1"></i><span>Call Center (Qarzdorlar)</span>
                         </a>
 
-                        <a href="{% url 'admin_advance_list' %}" class="quick-nav-link {% if 'advances' in request.path %}active{% endif %}" style="background:rgba(245,158,11,0.18); border-color:rgba(245,158,11,0.4);">
-                            <i class="bi bi-cash-coin text-warning me-1"></i><span>Avans So'rovlari</span>
+                        <a href="{% url 'admin_advance_list' %}" class="quick-nav-link {% if 'advances' in request.path %}active{% endif %}">
+                            <i class="bi bi-cash-coin me-1"></i><span>Avans So'rovlari</span>
                         </a>
                     {% endif %}
 
-                    <!-- 3. FAQAT VA FAQAT ADMIN UCHUN RUXSAT ETILGAN BO'LIMLAR (Menejer va O'qituvchiga MUTLAQO KO'RINMAYDI) -->
-                    {% if is_admin %}
-                        <a href="{% url 'admin_branches_list' %}" class="quick-nav-link {% if '/admin/branches' in request.path %}active{% endif %}" style="background:rgba(6,182,212,0.2); border-color:rgba(6,182,212,0.45);">
-                            <i class="bi bi-buildings-fill text-info me-1"></i><span>Filiallar</span>
+                    <!-- 3. FAQAT VA FAQAT GLOBAL ADMIN UCHUN RUXSAT ETILGAN BO'LIMLAR (Filial Direktori va O'qituvchiga MUTLAQO KO'RINMAYDI) -->
+                    {% if is_global_admin %}
+                        <a href="{% url 'admin_branches_list' %}" class="quick-nav-link {% if '/admin/branches' in request.path %}active{% endif %}">
+                            <i class="bi bi-buildings-fill me-1"></i><span>Filiallar</span>
                         </a>
 
-                        <a href="{% url 'admin_salary_report' %}" class="quick-nav-link {% if '/admin/salary' in request.path %}active{% endif %}" style="background:rgba(16,185,129,0.18); border-color:rgba(16,185,129,0.4);">
-                            <i class="bi bi-cash-stack text-success me-1"></i><span>Oyliklar & Bonuslar</span>
+                        <a href="{% url 'admin_salary_report' %}" class="quick-nav-link {% if '/admin/salary' in request.path %}active{% endif %}">
+                            <i class="bi bi-cash-stack me-1"></i><span>Oyliklar & Bonuslar</span>
                         </a>
 
                         <a href="{% url 'admin_audit_logs' %}" class="quick-nav-link {% if 'audit-logs' in request.path %}active{% endif %}">
-                            <i class="bi bi-clock-history text-secondary me-1"></i><span>Tizim Tarixi</span>
+                            <i class="bi bi-clock-history me-1"></i><span>Tizim Tarixi</span>
                         </a>
                     {% endif %}
 
                     <!-- 4. GURUH BIRIKTIRILGAN TARBIYACHI MENYUSI -->
                     {% if is_assigned_teacher %}
                         <a href="{% url 'teacher_dashboard' %}" class="quick-nav-link {% if '/teacher/dashboard' in request.path or '/teacher/' in request.path and '/chat' not in request.path %}active{% endif %}">
-                            <i class="bi bi-calendar-check-fill text-success me-1"></i><span>Bolalar Davomati ({{ assigned_group.name }})</span>
+                            <i class="bi bi-calendar-check-fill me-1"></i><span>Bolalar Davomati ({{ assigned_group.name }})</span>
                         </a>
 
                         <a href="{% url 'staff_my_face_logs' %}" class="quick-nav-link {% if '/staff/my-logs' in request.path %}active{% endif %}">
-                            <i class="bi bi-person-bounding-box text-info me-1"></i><span>Face ID Jurnali & Avans</span>
+                            <i class="bi bi-person-bounding-box me-1"></i><span>Face ID Jurnali & Avans</span>
                         </a>
 
                         <a href="{% url 'teacher_chat' %}" class="quick-nav-link {% if '/teacher/chat' in request.path %}active{% endif %}">
-                            <i class="bi bi-chat-dots-fill text-primary me-1"></i><span>Chat</span>
+                            <i class="bi bi-chat-dots-fill me-1"></i><span>Chat</span>
                         </a>
 
                     <!-- 5. GURUH BIRIKTIRILMAGAN XODIM (Faqat Face ID va Shaxsiy profil) -->
                     {% elif is_unassigned_staff %}
                         <a href="{% url 'staff_my_face_logs' %}" class="quick-nav-link {% if '/staff/my-logs' in request.path %}active{% endif %}">
-                            <i class="bi bi-person-badge-fill text-warning me-1"></i><span>Xodimlar Paneli (Shaxsiy & Avans)</span>
+                            <i class="bi bi-person-badge-fill me-1"></i><span>Xodimlar Paneli (Shaxsiy & Avans)</span>
                         </a>
                     {% endif %}
                 </div>
@@ -376,6 +381,32 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+    /**
+     * AVATAR 404 FALLBACK — Media rasm fayli topilmaganda buzilgan ikonka o'rniga
+     * Minimalist Oq-Ko'k initsiallar blokini (#eff6ff / #1d4ed8 / #bfdbfe) silliq chiqaradi.
+     */
+    function humoAvatarFallback(img, initials) {
+        if (!img || img.dataset.fallbackDone) return;
+        img.dataset.fallbackDone = '1';
+        const box = document.createElement('span');
+        const cs = window.getComputedStyle(img);
+        const w = img.style.width || (img.clientWidth ? img.clientWidth + 'px' : cs.width) || '44px';
+        const h = img.style.height || (img.clientHeight ? img.clientHeight + 'px' : cs.height) || '44px';
+        const br = img.style.borderRadius || cs.borderRadius || '12px';
+        const cleanText = String(initials || '?').trim().toUpperCase().slice(0, 2) || '?';
+        box.className = 'humo-avatar-fallback';
+        box.title = img.alt || '';
+        box.textContent = cleanText;
+        box.style.cssText =
+            `display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;` +
+            `width:${w};height:${h};border-radius:${br};` +
+            `background:#eff6ff;color:#1d4ed8;border:1.5px solid #bfdbfe;` +
+            `font-weight:700;font-size:0.88rem;letter-spacing:0.3px;user-select:none;`;
+        if (img.parentNode) {
+            img.parentNode.replaceChild(box, img);
+        }
+    }
+
     /**
      * CSRF TOKEN HELPER — Django CSRF middleware bilan ishlash uchun
      * 1-usul: DOM dagi hidden input'dan o'qish (eng ishonchli)

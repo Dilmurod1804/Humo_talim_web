@@ -39,7 +39,7 @@
         </div>
         {% if selected_group %}
         <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-warning bg-opacity-25 text-dark border border-warning rounded-pill px-3 py-1.5 fw-bold">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1.5 fw-bold">
                 {{ selected_group.name }} arxivi
             </span>
             <a href="{% url 'admin_group_archive' selected_group.id %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold">

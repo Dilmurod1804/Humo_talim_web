@@ -11,10 +11,10 @@
     </div>
 
     <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'admin_face_id_logs' %}" class="btn btn-outline-light rounded-pill px-3 fw-semibold shadow-sm">
+        <a href="{% url 'admin_face_id_logs' %}" class="btn btn-outline-primary rounded-pill px-3 fw-semibold shadow-sm">
             <i class="bi bi-person-bounding-box me-1"></i> Face ID Jurnali
         </a>
-        <a href="{% url 'face_id_terminal' %}" target="_blank" class="btn btn-info text-white rounded-pill px-3 fw-semibold shadow-sm" style="background:linear-gradient(135deg,#06b6d4,#0891b2); border:none;">
+        <a href="{% url 'face_id_terminal' %}" target="_blank" class="btn btn-info text-white rounded-pill px-3 fw-semibold shadow-sm" style="background:linear-gradient(135deg, #2563eb, #1d4ed8); border:none;">
             <i class="bi bi-qr-code-scan me-1"></i> Skaner Terminali
         </a>
     </div>
@@ -30,7 +30,7 @@
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-3 border-bottom border-white border-opacity-10 pb-3">
                         <div class="d-flex align-items-center gap-2">
-                            <div style="width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg, #06b6d4, #3b82f6); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(6,182,212,0.4);">
+                            <div style="width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg, #2563eb, #1d4ed8); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(37, 99, 235, 0.25);">
                                 <i class="bi bi-geo-alt-fill text-white fs-5"></i>
                             </div>
                             <div>
@@ -49,11 +49,11 @@
                     <div class="row g-2 mb-4">
                         <div class="col-6">
                             <label class="form-label small text-white opacity-75 fw-semibold mb-1">Kenglik (Latitude):</label>
-                            <input type="number" step="any" name="latitude" id="latInput" class="form-control rounded-3 font-monospace bg-dark text-white border-secondary" value="{{ settings.latitude|stringformat:'.8f' }}" required>
+                            <input type="number" step="any" name="latitude" id="latInput" class="form-control rounded-3 font-monospace bg-white text-dark border-primary-subtle" value="{{ settings.latitude|stringformat:'.8f' }}" required>
                         </div>
                         <div class="col-6">
                             <label class="form-label small text-white opacity-75 fw-semibold mb-1">Uzunlik (Longitude):</label>
-                            <input type="number" step="any" name="longitude" id="lonInput" class="form-control rounded-3 font-monospace bg-dark text-white border-secondary" value="{{ settings.longitude|stringformat:'.8f' }}" required>
+                            <input type="number" step="any" name="longitude" id="lonInput" class="form-control rounded-3 font-monospace bg-white text-dark border-primary-subtle" value="{{ settings.longitude|stringformat:'.8f' }}" required>
                         </div>
                         <div class="col-12 mt-2">
                             <button type="button" class="btn btn-sm btn-outline-info rounded-pill w-100 fw-semibold" onclick="detectCurrentLocation()">
@@ -123,7 +123,7 @@
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-3 border-bottom border-white border-opacity-10 pb-3">
                         <div class="d-flex align-items-center gap-2">
-                            <div style="width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg, #ec4899, #f43f5e); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(244,63,94,0.4);">
+                            <div style="width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg, #1e3a8a, #2563eb); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(37,99,235,0.28);">
                                 <i class="bi bi-stopwatch-fill text-white fs-5"></i>
                             </div>
                             <div>
@@ -139,14 +139,14 @@
                             <label class="form-label small text-white opacity-75 fw-semibold mb-1">
                                 <i class="bi bi-box-arrow-in-right text-success me-1"></i>Standart Kelish Vaqti:
                             </label>
-                            <input type="time" name="default_work_start_time" class="form-control rounded-3 bg-dark text-white border-secondary fs-6 fw-bold" value="{{ settings.default_work_start_time|time:'H:i'|default:'09:00' }}" required>
+                            <input type="time" name="default_work_start_time" class="form-control rounded-3 bg-white text-dark border-primary-subtle fs-6 fw-bold" value="{{ settings.default_work_start_time|time:'H:i'|default:'09:00' }}" required>
                             <div class="form-text text-white opacity-50" style="font-size:0.72rem;">Shu soatdan keyin kelsa, kechikish hisoblanadi.</div>
                         </div>
                         <div class="col-6">
                             <label class="form-label small text-white opacity-75 fw-semibold mb-1">
                                 <i class="bi bi-box-arrow-right text-info me-1"></i>Standart Ketish Vaqti:
                             </label>
-                            <input type="time" name="default_work_end_time" class="form-control rounded-3 bg-dark text-white border-secondary fs-6 fw-bold" value="{{ settings.default_work_end_time|time:'H:i'|default:'18:00' }}" required>
+                            <input type="time" name="default_work_end_time" class="form-control rounded-3 bg-white text-dark border-primary-subtle fs-6 fw-bold" value="{{ settings.default_work_end_time|time:'H:i'|default:'18:00' }}" required>
                             <div class="form-text text-white opacity-50" style="font-size:0.72rem;">Ish kunining rasmiy tugash soati.</div>
                         </div>
                     </div>
@@ -200,7 +200,7 @@
                 </div>
 
                 <div class="mt-4 pt-3 border-top border-white border-opacity-10 small opacity-75">
-                    <i class="bi bi-shield-lock-fill text-warning me-1"></i> Bu sahifa va parametrlar faqat <b>Admin</b> uchun ochiq. Menejerlar panelida bu bo'lim mutlaqo ko'rinmaydi.
+                    <i class="bi bi-shield-lock-fill text-primary me-1"></i> Bu sahifa va parametrlar faqat <b>Admin</b> uchun ochiq. Menejerlar panelida bu bo'lim mutlaqo ko'rinmaydi.
                 </div>
             </div>
         </div>
@@ -208,7 +208,7 @@
         <!-- ══════ SAQLASH TUGMASI ══════ -->
         <div class="col-12 text-end">
             <button type="submit" class="btn btn-lg fw-bold rounded-pill px-5 text-white shadow-lg"
-                    style="background:linear-gradient(135deg,#6366f1,#8b5cf6); border:none; box-shadow:0 10px 25px rgba(99,102,241,0.4);">
+                    style="background:linear-gradient(135deg, #1e3a8a, #2563eb); border:none; box-shadow:0 10px 25px rgba(37, 99, 235, 0.28);">
                 <i class="bi bi-check2-circle me-2 fs-5"></i> Sozlamalarni Saqlash
             </button>
         </div>

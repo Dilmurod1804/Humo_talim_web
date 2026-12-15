@@ -352,6 +352,35 @@ def send_sms(phone: str, message: str, provider: str | None = None) -> dict:
 # 4. TO'LOV ESLATMASI MATNINI SHAKLLANTIRISH
 # ─────────────────────────────────────────────────────────────
 
+def sanitize_sms_gsm7(text: str) -> str:
+    """
+    Eskiz.uz moderatsiyasi va GSM-7 standartiga moslash uchun maxsus diakritik
+    belgilarni (ŏ, ç, ş, ʼ, ʻ, typografik tirnoq/chiziqcha) toza standart lotin
+    belgilariga (o', g', sh, ch, ') o'giradi.
+    """
+    if not text:
+        return ''
+    char_map = {
+        'ŏ': "o'", 'Ŏ': "O'",
+        'ō': "o'", 'Ō': "O'",
+        'ğ': "g'", 'Ğ': "G'",
+        'ç': 'ch', 'Ç': 'Ch',
+        'ş': 'sh', 'Ş': 'Sh',
+        'ʻ': "'", 'ʼ': "'", '‘': "'", '’': "'", '`': "'", '´': "'",
+        '“': '"', '”': '"', '«': '"', '»': '"',
+        '—': '-', '–': '-',
+        '\u00a0': ' ',
+    }
+    out = str(text)
+    for bad, good in char_map.items():
+        if bad in out:
+            out = out.replace(bad, good)
+    # Ketma-ket ortiqcha probellarni tozalash (qator tashlashlarni buzmasdan)
+    out = re.sub(r'[ \t]{2,}', ' ', out)
+    out = re.sub(r' +([.,!?;:])', r'\1', out)
+    return out.strip()
+
+
 def build_tuition_reminder_text(
     student,
     month_str: str | None = None,
@@ -360,11 +389,10 @@ def build_tuition_reminder_text(
     custom_template: str | None = None,
 ) -> str:
     """
-    Ota-onalar uchun professional to'lov eslatmasi matnini tuzadi.
-    Agar custom_template berilgan bo'lsa, undagi dinamik placeholderlar
-    ({student_name}, {course_name}, {amount}, {month} va boshqalar) almashtiriladi
-    hamda o'quvchining shaxsiy to'lov havolasi (https://hummokids.uz/pay/{student.uuid}/)
-    matn oxiriga avtomatik qo'shiladi.
+    Ota-onalar uchun professional to'lov eslatmasi matnini tuzadi (toza GSM-7 lotin).
+    `settings.SMS_INCLUDE_PAYMENT_LINK` True bo'lsagina to'lov havolasi qo'shiladi;
+    False bo'lganda havola ham, "To'lov havolasi:" qatori ham umuman qo'shilmaydi
+    (hatto shablonda {payment_url}/{link}/{havola} bo'lsa ham bo'sh satrga aylanadi).
     """
     if not month_str:
         month_str = timezone.now().strftime('%Y-%m')
@@ -389,7 +417,8 @@ def build_tuition_reminder_text(
     center = center_name or getattr(settings, 'CENTER_NAME', "Humo Ta'lim o'quv markazi")
     phone = contact_phone or getattr(settings, 'CENTER_PHONE', '+998 90 123 45 67')
 
-    pay_url = getattr(student, 'payment_url', '')
+    include_link = bool(getattr(settings, 'SMS_INCLUDE_PAYMENT_LINK', False))
+    pay_url = getattr(student, 'payment_url', '') if include_link else ''
 
     # Agar maxsus shablon yuborilgan bo'lsa
     if custom_template and str(custom_template).strip():
@@ -418,15 +447,18 @@ def build_tuition_reminder_text(
         for key, val in replacements.items():
             text = text.replace(key, str(val))
 
-        # Agar to'lov havolasi matnda hali kiritilmagan bo'lsa va shablonda maxsus havola tegi bo'lmagan bo'lsa, avtomatik biriktiriladi (takroriy URL lar Eskiz moderatsiyasidan o'tmasligining oldini olish)
-        if pay_url and not has_url_tag and pay_url not in text and '/pay/' not in text and 'http://' not in text and 'https://' not in text:
+        if not include_link:
+            # Havola o'chirilgan bo'lsa, matnda qolib ketgan "To'lov havolasi:" va /pay/<uuid>/ qismlarini tozalaymiz
+            text = re.sub(r"https?://\S+/pay/[0-9a-fA-F-]+/?", '', text)
+            text = re.sub(r"(?i)to['ʻʼ`]?lov\s+havolasi\s*:\s*", '', text)
+        elif pay_url and not has_url_tag and pay_url not in text and '/pay/' not in text and 'http://' not in text and 'https://' not in text:
             text = f"{text} To'lov havolasi: {pay_url}"
 
-        return text
+        return sanitize_sms_gsm7(text)
 
-    pay_part = f" To'lov havolasi: {pay_url}" if pay_url else ""
+    pay_part = f" To'lov havolasi: {pay_url}" if (include_link and pay_url) else ""
 
-    # Faqat GSM-7 (lotin) belgilar ishlatiladi — SMS bo'laklari soni kamroq bo'ladi
+    # Faqat toza standart GSM-7 lotin belgilar ishlatiladi (o', g', sh, ch)
     msg = (
         f"Hurmatli ota-ona! Farzandingiz {student_name}ning {group_part}"
         f"{month_name} oyi uchun to'lov muddati keldi. "
@@ -434,7 +466,7 @@ def build_tuition_reminder_text(
         f"Iltimos, to'lovni o'z vaqtida amalga oshiring. "
         f"{center}. Tel: {phone}"
     )
-    return msg
+    return sanitize_sms_gsm7(msg)
 
 
 # ─────────────────────────────────────────────────────────────

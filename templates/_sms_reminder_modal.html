@@ -2,14 +2,18 @@
 <div class="modal fade" id="sendSmsReminderModal" tabindex="-1" aria-labelledby="sendSmsReminderModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <div class="modal-header border-0 text-white p-4" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
+            <div class="modal-header border-0 text-white p-4" style="background: linear-gradient(135deg, #1e3a8a, #2563eb);">
                 <div class="d-flex align-items-center gap-3">
                     <div style="width:48px;height:48px;background:rgba(255,255,255,0.2);border-radius:12px;display:flex;align-items:center;justify-content:center;">
                         <i class="bi bi-chat-dots-fill fs-4 text-white"></i>
                     </div>
                     <div>
-                        <h5 class="modal-title fw-bold mb-0" id="sendSmsReminderModalLabel">Oylik To'lov Eslatmasi (SMS & To'lov Havolasi)</h5>
-                        <small class="text-white-50">Eskiz.uz orqali to'lovli o'quvchilarga shaxsiy to'lov havolasi yuborish</small>
+                        <h5 class="modal-title fw-bold mb-0" id="sendSmsReminderModalLabel">
+                            {% if sms_include_payment_link %}Oylik To'lov Eslatmasi (SMS & To'lov Havolasi){% else %}Oylik To'lov Eslatmasi (SMS){% endif %}
+                        </h5>
+                        <small class="text-white-50">
+                            {% if sms_include_payment_link %}Eskiz.uz orqali to'lovli o'quvchilarga shaxsiy to'lov havolasi yuborish{% else %}Eskiz.uz orqali to'lovli qarzdor o'quvchilarga eslatma SMS yuborish{% endif %}
+                        </small>
                     </div>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -42,11 +46,11 @@
                     </div>
 
                     <!-- 2. Ma'lumot kartasi -->
-                    <div class="p-3 rounded-3 mb-3" style="background:#fffbeb;border:1px solid #fde68a;">
+                    <div class="p-3 rounded-3 mb-3" style="background:#eff6ff;border:1px solid #bfdbfe;">
                         <div class="row g-2">
                             <div class="col-sm-4 d-flex justify-content-between justify-content-sm-start flex-sm-column">
                                 <span class="text-muted small fw-semibold">Davr (oy):</span>
-                                <span class="badge bg-warning text-dark fw-bold px-2 py-1 align-self-sm-start mt-sm-1">{{ current_month }}</span>
+                                <span class="badge fw-bold px-2 py-1 align-self-sm-start mt-sm-1" style="background:#dbeafe; color:#1e3a8a; border:1px solid #bfdbfe;">{{ current_month }}</span>
                             </div>
                             <div id="smsModalGroupContainer" class="col-sm-4 {% if group %}d-flex{% else %}d-none{% endif %} justify-content-between justify-content-sm-start flex-sm-column">
                                 <span class="text-muted small fw-semibold">Tanlangan guruh:</span>
@@ -63,12 +67,12 @@
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <label class="form-label fw-bold text-dark small text-uppercase mb-0" style="letter-spacing:0.5px;">
-                                <i class="bi bi-pencil-square me-1 text-warning"></i> SMS xabari shabloni (Tahrirlash mumkin):
+                                <i class="bi bi-pencil-square me-1 text-primary"></i> SMS xabari shabloni (Tahrirlash mumkin):
                             </label>
                             <span id="smsCharCounter" class="badge bg-light text-muted border small">0 belgi</span>
                         </div>
                         
-                        <textarea name="custom_message" id="smsCustomMessage" class="form-control font-monospace border-warning-subtle shadow-sm p-3" rows="4" style="font-size:0.88rem; line-height:1.6; resize:vertical;" placeholder="SMS shablonini kiriting...">Hurmatli ota-ona! Farzandingiz {student_name}ning {course_name} kursi {month} oyi uchun to'lov muddati keldi. Oylik to'lov: {amount} so'm. Iltimos, to'lovni o'z vaqtida amalga oshiring. Humo Ta'lim. Tel: +998 90 123 45 67</textarea>
+                        <textarea name="custom_message" id="smsCustomMessage" class="form-control font-monospace border-primary-subtle shadow-sm p-3" rows="4" style="font-size:0.88rem; line-height:1.6; resize:vertical;" placeholder="SMS shablonini kiriting...">Hurmatli ota-ona! Farzandingiz {student_name}ning {course_name} kursi {month} oyi uchun to'lov muddati keldi. Oylik to'lov: {amount} so'm. Iltimos, to'lovni o'z vaqtida amalga oshiring. Humo Ta'lim. Tel: +998 90 123 45 67</textarea>
 
                         <!-- Dinamik parametrlar (Tugmachalar) -->
                         <div class="mt-2 p-2 rounded-2 bg-light border">
@@ -91,9 +95,15 @@
 
                         <!-- Eslatma to'lov havolasi va mahalla haqida -->
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                            {% if sms_include_payment_link %}
                             <small class="text-primary fw-semibold" style="font-size:0.78rem;">
                                 <i class="bi bi-link-45deg me-1"></i> Unikal to'lov havolasi (<code>{{ payment_base_url|default:"https://hummokids.uz" }}/pay/{uuid}/</code>) xabar oxiriga avtomatik qo'shiladi.
                             </small>
+                            {% else %}
+                            <small class="text-muted fw-semibold" style="font-size:0.78rem;">
+                                <i class="bi bi-check2-circle text-primary me-1"></i> SMS faqat toza matn ko'rinishida (to'lov havolasisiz) yuboriladi.
+                            </small>
+                            {% endif %}
                             <small class="text-danger fw-semibold" style="font-size:0.78rem;">
                                 <i class="bi bi-slash-circle me-1"></i> Mahalla / Imtiyozli o'quvchilarga SMS yuborilmaydi.
                             </small>
@@ -120,14 +130,14 @@
                     
                     <div class="d-flex flex-wrap gap-2">
                         <!-- a) SINOV SMS TUGMASI -->
-                        <button type="button" id="btnSubmitTestSms" class="btn btn-outline-warning fw-bold px-3 py-2 rounded-3 d-flex align-items-center gap-2 text-dark shadow-sm">
-                            <i class="bi bi-phone-vibrate text-warning"></i>
+                        <button type="button" id="btnSubmitTestSms" class="btn btn-outline-primary fw-bold px-3 py-2 rounded-3 d-flex align-items-center gap-2 shadow-sm">
+                            <i class="bi bi-phone-vibrate"></i>
                             <span id="btnTestText">Sinov SMS (Test: {{ test_sms_phone|default:"+998901234567" }})</span>
                         </button>
 
                         <!-- b) OMMAVIY SMS TUGMASI (EXISTING BULK) -->
-                        <button type="button" id="btnSubmitBulkSms" class="btn btn-warning fw-bold px-4 py-2 rounded-3 d-flex align-items-center gap-2 text-dark shadow-sm"
-                                style="background:linear-gradient(135deg, #fbbf24, #f59e0b); border:none;">
+                        <button type="button" id="btnSubmitBulkSms" class="btn btn-primary fw-bold px-4 py-2 rounded-3 d-flex align-items-center gap-2 text-white shadow-sm"
+                                style="background:linear-gradient(135deg, #2563eb, #1d4ed8); border:none;">
                             <i class="bi bi-send-fill"></i>
                             <span id="btnBulkText">Barchaga yuborish (Bulk SMS)</span>
                         </button>
@@ -196,7 +206,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 btnBulk.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Ommaviy yuborilmoqda...';
             }
         } else {
-            btnTest.innerHTML = '<i class="bi bi-phone-vibrate text-warning"></i> Sinov SMS (Test)';
+            btnTest.innerHTML = '<i class="bi bi-phone-vibrate"></i> Sinov SMS (Test)';
             btnBulk.innerHTML = '<i class="bi bi-send-fill"></i> Barchaga yuborish (Bulk SMS)';
         }
     }
@@ -319,7 +329,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     groupContainer.classList.add('d-none');
                     groupContainer.classList.remove('d-flex');
                 }
-                if (modalTitle) modalTitle.textContent = "Oylik To'lov Eslatmasi (SMS & To'lov Havolasi)";
+                if (modalTitle) modalTitle.textContent = "{% if sms_include_payment_link %}Oylik To'lov Eslatmasi (SMS & To'lov Havolasi){% else %}Oylik To'lov Eslatmasi (SMS){% endif %}";
                 if (bulkBtnText) bulkBtnText.textContent = "Barchaga yuborish (Bulk SMS)";
                 if (debtorsBadge) debtorsBadge.textContent = "{% if stats.unpaid_count %}{{ stats.unpaid_count }} ta{% else %}Faqat qarzdorlar{% endif %}";
                 {% endif %}

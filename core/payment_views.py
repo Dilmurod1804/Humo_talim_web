@@ -1794,10 +1794,47 @@ def admin_reject_payment_request(request, request_id):
     return redirect(request.META.get('HTTP_REFERER') or 'admin_payment_requests_monitoring')
 
 
+def _extract_most_common_sms_failure_reason(details: list) -> str:
+    """
+    Bulk SMS `details` ro'yxatidan FAQAT `status == 'failed'` bo'lgan yozuvlarning
+    haqiqiy Eskiz API xatolik sababini (`error` / `response_data`) ajratib oladi
+    va eng ko'p uchragan sababni qaytaradi (`skipped` / `skipped_no_phone` aralashmaydi).
+    """
+    from collections import Counter
+    import json
+
+    reasons = []
+    for det in details or []:
+        if det.get('status') != 'failed':
+            continue
+        reason = str(det.get('error') or '').strip()
+        if not reason:
+            resp_data = det.get('response_data')
+            if isinstance(resp_data, str):
+                try:
+                    resp_data = json.loads(resp_data)
+                except Exception:
+                    resp_data = {'raw': resp_data}
+            if isinstance(resp_data, dict):
+                reason = str(
+                    resp_data.get('message')
+                    or resp_data.get('error')
+                    or resp_data.get('raw')
+                    or ''
+                ).strip()
+        if reason:
+            reasons.append(reason)
+
+    if not reasons:
+        return ''
+    top_reason, _ = Counter(reasons).most_common(1)[0]
+    return top_reason
+
+
 @admin_required
 def admin_send_test_sms(request):
     """
-    Faqat .env dagi TEST_SMS_PHONE ga sinov to'lov eslatmasi (shaxsiy to'lov havolasi bilan) yuborish.
+    Faqat .env dagi TEST_SMS_PHONE ga sinov to'lov eslatmasi yuborish.
     """
     is_ajax_req = _is_ajax(request)
 
@@ -1823,18 +1860,19 @@ def admin_send_test_sms(request):
             branch_id=active_branch.id if active_branch else None,
         )
 
+        include_link = bool(getattr(settings, 'SMS_INCLUDE_PAYMENT_LINK', False))
         if res.get('success'):
+            link_part = f" To'lov havolasi: {res['payment_url']}" if (include_link and res.get('payment_url')) else ""
             msg = (
                 f"Sinov SMS muvaffaqiyatli yuborildi! "
                 f"Test raqam: +{res['test_phone']}. "
-                f"O'quvchi: {res['student_name']}. "
-                f"To'lov havolasi: {res['payment_url']}"
+                f"O'quvchi: {res['student_name']}.{link_part}"
             )
             if is_ajax_req:
                 return JsonResponse({'success': True, 'status': 'success', 'message': msg, 'result': res})
             messages.success(request, msg)
         else:
-            err_msg = res.get('error', 'Nomaʼlum xatolik')
+            err_msg = res.get('error', "Noma'lum xatolik")
             msg = f"Sinov SMS yuborishda xatolik: {err_msg}"
             if is_ajax_req:
                 return JsonResponse({'success': False, 'status': 'error', 'message': msg, 'error': err_msg, 'result': res})
@@ -1887,6 +1925,7 @@ def admin_send_payment_reminders(request):
                 return render_403(request, "Boshqa filial guruhiga SMS yuborish taqiqlangan!")
 
         from .eskiz_service import send_payment_reminders_to_paid_students, send_test_payment_reminder
+        include_link = bool(getattr(settings, 'SMS_INCLUDE_PAYMENT_LINK', False))
 
         # 1. TEST REJIMI
         if action in ('test', 'test_sms'):
@@ -1899,17 +1938,17 @@ def admin_send_payment_reminders(request):
                 branch_id=active_branch.id if active_branch else None,
             )
             if res.get('success'):
+                link_part = f" To'lov havolasi: {res['payment_url']}" if (include_link and res.get('payment_url')) else ""
                 msg = (
                     f"Sinov SMS muvaffaqiyatli yuborildi! "
                     f"Test raqam: +{res['test_phone']}. "
-                    f"O'quvchi: {res['student_name']}. "
-                    f"To'lov havolasi: {res['payment_url']}"
+                    f"O'quvchi: {res['student_name']}.{link_part}"
                 )
                 if is_ajax_req:
                     return JsonResponse({'success': True, 'status': 'success', 'message': msg, 'result': res})
                 messages.success(request, msg)
             else:
-                err_msg = res.get('error', 'Nomaʼlum xatolik')
+                err_msg = res.get('error', "Noma'lum xatolik")
                 msg = f"Sinov SMS yuborishda xatolik: {err_msg}"
                 if is_ajax_req:
                     return JsonResponse({'success': False, 'status': 'error', 'message': msg, 'error': err_msg, 'result': res})
@@ -1934,6 +1973,7 @@ def admin_send_payment_reminders(request):
         sent = summary.get('sent', 0)
         skipped = summary.get('skipped', 0)
         skipped_mahalla = summary.get('skipped_mahalla', 0)
+        skipped_no_phone = summary.get('skipped_no_phone', 0)
         failed = summary.get('failed', 0)
 
         grp_obj = None
@@ -1941,38 +1981,39 @@ def admin_send_payment_reminders(request):
             grp_obj = Group.objects.filter(id=int(group_id)).first()
         grp_prefix = f"\"{grp_obj.name}\" guruhi bo'yicha: " if grp_obj else ""
 
+        sms_desc = "shaxsiy to'lov havolasi bilan SMS eslatma" if include_link else "SMS eslatma"
         msg = (
             f"{grp_prefix}{summary['month']} oyi uchun jami {total} ta to'lovli qarzdor tekshirildi. "
-            f"{sent} ta ota-onaga shaxsiy to'lov havolasi bilan SMS eslatma yuborildi."
+            f"{sent} ta ota-onaga {sms_desc} yuborildi."
         )
         if skipped_mahalla > 0:
             msg += f" {skipped_mahalla} ta mahalla/imtiyozli o'quvchi o'tkazib yuborildi."
-        if skipped > 0:
-            msg += f" {skipped} ta o'quvchiga avval yuborilganligi uchun o'tkazib yuborildi."
+        skipped_already = max(0, skipped - skipped_no_phone)
+        if skipped_already > 0:
+            msg += f" {skipped_already} ta o'quvchiga avval yuborilganligi uchun o'tkazib yuborildi."
+        if skipped_no_phone > 0:
+            msg += f" {skipped_no_phone} ta o'quvchida telefon raqami yo'qligi sababli o'tkazib yuborildi."
         if failed > 0:
             msg += f" {failed} ta raqamga yuborishda xatolik yuz berdi."
 
-        has_errors = (sent == 0 and total > 0 and failed > 0)
-        first_error = ""
-        for det in summary.get('details', []):
-            if det.get('error') and det.get('status') not in ('skipped', 'skipped_mahalla'):
-                first_error = det.get('error')
-                break
+        # Faqat haqiqiy status == 'failed' bo'lgan yozuvlardan eng ko'p uchragan Eskiz API xatoligini olamiz
+        top_failed_error = _extract_most_common_sms_failure_reason(summary.get('details', []))
+        has_errors = (failed > 0)
 
-        if has_errors and first_error:
-            msg += f" (Xatolik sababi: {first_error})"
+        if has_errors and top_failed_error:
+            msg += f" (Xatolik sababi: {top_failed_error})"
 
-        is_successful = sent > 0 or (total == 0 and not failed)
+        is_successful = sent > 0 or (total == 0 and not failed) or (failed == 0 and skipped > 0)
         if is_ajax_req:
             return JsonResponse({
                 'success': is_successful,
                 'status': 'success' if is_successful else 'error',
                 'message': msg,
                 'summary': summary,
-                'error': first_error if has_errors else None,
+                'error': top_failed_error if has_errors else None,
             })
 
-        if has_errors:
+        if sent == 0 and has_errors:
             messages.warning(request, msg)
         else:
             messages.success(request, msg)

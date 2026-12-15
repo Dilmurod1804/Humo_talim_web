@@ -1,0 +1,734 @@
+<!-- ═══════════════════════ GURUH, DARS SOATI VA O'QUVCHILARNI KO'CHIRISH MODALLARI ═══════════════════════ -->
+
+<!-- 1. O'QUVCHI(LAR)NI BOSHQA GURUH VA DARS SOATIGA O'TKAZISH MODALI -->
+<div class="modal fade" id="transferStudentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form id="transferStudentForm" method="post" action="{% url 'admin_transfer_students' %}" onsubmit="submitTransferStudentForm(event)">
+                {% csrf_token %}
+                <input type="hidden" name="student_ids" id="tsModalStudentIds" value="">
+                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #0ea5e9, #6366f1);">
+                    <div class="d-flex align-items-center gap-2 text-white">
+                        <div style="width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;">
+                            <i class="bi bi-arrow-left-right fs-5"></i>
+                        </div>
+                        <div>
+                            <h6 class="modal-title fw-bold text-white mb-0">Boshqa guruhga o'tkazish</h6>
+                            <small class="text-white opacity-75" id="tsModalSubtitle">O'quvchi</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Yopish"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="alert alert-info py-2 px-3 small rounded-3 mb-3">
+                        <i class="bi bi-shield-check me-1"></i>
+                        O'quvchining barcha oldingi to'lovlari, davomat tarixi, kelgan sanasi va tarifi to'liq saqlanib qoladi.
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-dark">1. Maqsadli Guruhni tanlang *</label>
+                        <select id="tsModalGroupSelect" class="form-select rounded-3" required onchange="onTransferGroupChanged()">
+                            <option value="">Yuklanmoqda...</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-dark">2. Dars soatini (TimeSlot) tanlang *</label>
+                        <select name="target_timeslot_id" id="tsModalTimeslotSelect" class="form-select rounded-3" required>
+                            <option value="">Avval guruhni tanlang...</option>
+                        </select>
+                        <div id="tsModalNoSlotsWarn" class="form-text text-danger fw-semibold" style="display:none;">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i>Tanlangan guruhda hali dars soati yaratilmagan.
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold text-dark">O'tkazish sababi / izoh (ixtiyoriy)</label>
+                        <input type="text" name="reason" id="tsModalReason" class="form-control rounded-3" placeholder="Masalan: Darajasi oshdi / vaqti to'g'ri kelmadi...">
+                    </div>
+
+                    <div id="tsModalFeedback" class="alert py-2 px-3 small rounded-3 mt-3 mb-0" style="display:none;"></div>
+                </div>
+
+                <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor qilish</button>
+                    <button type="submit" id="btnSubmitTransferStudent" class="btn btn-primary rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);border:none;">
+                        <i class="bi bi-check-circle-fill me-1"></i>O'tkazish
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 2. O'QUVCHI(LAR)NING DARS SOATINI ALMASHTIRISH MODALI -->
+<div class="modal fade" id="changeStudentTimeslotModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form id="changeStudentTimeslotForm" method="post" onsubmit="submitChangeStudentTimeslotForm(event)">
+                {% csrf_token %}
+                <input type="hidden" name="student_ids" id="cstStudentIds" value="">
+                <input type="hidden" name="force_conflict" id="cstForceConflict" value="0">
+                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #f59e0b, #ea580c);">
+                    <div class="d-flex align-items-center gap-2 text-white">
+                        <div style="width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;">
+                            <i class="bi bi-clock-history fs-5"></i>
+                        </div>
+                        <div>
+                            <h6 class="modal-title fw-bold text-white mb-0">Dars soatini almashtirish</h6>
+                            <small class="text-white opacity-75" id="cstSubtitle">O'quvchi(lar)</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Yopish"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="btn-group w-100 mb-3" role="group">
+                        <input type="radio" class="btn-check" name="slot_mode" id="cstModeExisting" value="existing" checked onchange="toggleCstMode()">
+                        <label class="btn btn-outline-primary btn-sm fw-semibold" for="cstModeExisting">
+                            <i class="bi bi-list-ul me-1"></i>Mavjud dars soatiga
+                        </label>
+                        <input type="radio" class="btn-check" name="slot_mode" id="cstModeNew" value="new" onchange="toggleCstMode()">
+                        <label class="btn btn-outline-primary btn-sm fw-semibold" for="cstModeNew">
+                            <i class="bi bi-plus-circle me-1"></i>Yangi soat yaratib o'tkazish
+                        </label>
+                    </div>
+
+                    <div id="cstExistingSection">
+                        <label class="form-label small fw-bold text-dark">Guruhdagi mavjud dars soatini tanlang *</label>
+                        <select name="target_timeslot_id" id="cstExistingSelect" class="form-select rounded-3 mb-3"></select>
+                    </div>
+
+                    <div id="cstNewSection" style="display:none;">
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-dark">Yangi dars kunlari (Lotin) *</label>
+                            <input type="text" name="new_days" id="cstNewDays" class="form-control rounded-3" placeholder="Masalan: Seshanba, Payshanba, Shanba">
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-dark">Boshlanish *</label>
+                                <input type="time" name="new_start_time" id="cstNewStart" class="form-control rounded-3">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-dark">Tugash *</label>
+                                <input type="time" name="new_end_time" id="cstNewEnd" class="form-control rounded-3">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold text-dark">Izoh / sabab (ixtiyoriy)</label>
+                        <input type="text" name="reason" id="cstReason" class="form-control rounded-3" placeholder="Masalan: Maktab smenasi o'zgardi">
+                    </div>
+
+                    <div id="cstConflictBox" class="alert alert-warning py-2 px-3 small rounded-3 mt-3 mb-0" style="display:none;">
+                        <div id="cstConflictText" class="mb-2"></div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="cstForceCheck" onchange="document.getElementById('cstForceConflict').value = this.checked ? '1' : '0';">
+                            <label class="form-check-label fw-bold text-dark" for="cstForceCheck">Ogohlantirishga qaramay baribir saqlash</label>
+                        </div>
+                    </div>
+                    <div id="cstFeedback" class="alert py-2 px-3 small rounded-3 mt-3 mb-0" style="display:none;"></div>
+                </div>
+
+                <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor qilish</button>
+                    <button type="submit" id="btnSubmitCst" class="btn btn-warning text-white rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#f59e0b,#ea580c);border:none;">
+                        <i class="bi bi-check-circle-fill me-1"></i>Almashtirish
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 3. DARS SOATINI TAHRIRLASH YOKI BIRLASHTIRISH MODALI -->
+<div class="modal fade" id="editMergeTimeslotModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form id="editMergeTimeslotForm" method="post" onsubmit="submitEditMergeTimeslotForm(event)">
+                {% csrf_token %}
+                <input type="hidden" name="force_conflict" id="emtForceConflict" value="0">
+                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
+                    <div class="d-flex align-items-center gap-2 text-white">
+                        <div style="width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;">
+                            <i class="bi bi-sliders2 fs-5"></i>
+                        </div>
+                        <div>
+                            <h6 class="modal-title fw-bold text-white mb-0">Dars soatini tahrirlash / birlashtirish</h6>
+                            <small class="text-white opacity-75" id="emtSubtitle">TimeSlot</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Yopish"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="btn-group w-100 mb-3" role="group">
+                        <input type="radio" class="btn-check" name="mode" id="emtModeEdit" value="edit" checked onchange="toggleEmtMode()">
+                        <label class="btn btn-outline-primary btn-sm fw-semibold" for="emtModeEdit">
+                            <i class="bi bi-pencil-square me-1"></i>Vaqtni o'zgartirish
+                        </label>
+                        <input type="radio" class="btn-check" name="mode" id="emtModeMerge" value="merge" onchange="toggleEmtMode()">
+                        <label class="btn btn-outline-primary btn-sm fw-semibold" for="emtModeMerge">
+                            <i class="bi bi-union me-1"></i>Boshqa soatga birlashtirish
+                        </label>
+                    </div>
+
+                    <div id="emtEditSection">
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-dark">Dars kunlari (Lotin) *</label>
+                            <input type="text" name="days" id="emtDays" class="form-control rounded-3">
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-dark">Boshlanish vaqti *</label>
+                                <input type="time" name="start_time" id="emtStart" class="form-control rounded-3">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-dark">Tugash vaqti *</label>
+                                <input type="time" name="end_time" id="emtEnd" class="form-control rounded-3">
+                            </div>
+                        </div>
+                        <div class="form-text small text-muted mb-2">
+                            <i class="bi bi-info-circle me-1 text-primary"></i>Ushbu soatdagi barcha faol o'quvchilar yangi vaqtga yo'qotishsiz o'tadi.
+                        </div>
+                    </div>
+
+                    <div id="emtMergeSection" style="display:none;">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-dark">Qaysi dars soatiga birlashtirilsin? *</label>
+                            <select name="merge_target_timeslot_id" id="emtMergeSelect" class="form-select rounded-3"></select>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" name="delete_source" value="1" id="emtDeleteSource" checked>
+                            <label class="form-check-label small fw-semibold text-dark" for="emtDeleteSource">
+                                O'quvchilar ko'chirilgach, bo'sh qolgan eski dars soatini o'chirish
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold text-dark">Sabab / izoh (ixtiyoriy)</label>
+                        <input type="text" name="reason" id="emtReason" class="form-control rounded-3" placeholder="Masalan: Jadval optimallashtirildi">
+                    </div>
+
+                    <div id="emtConflictBox" class="alert alert-warning py-2 px-3 small rounded-3 mt-3 mb-0" style="display:none;">
+                        <div id="emtConflictText" class="mb-2"></div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="emtForceCheck" onchange="document.getElementById('emtForceConflict').value = this.checked ? '1' : '0';">
+                            <label class="form-check-label fw-bold text-dark" for="emtForceCheck">To'qnashuvga qaramay baribir saqlash</label>
+                        </div>
+                    </div>
+                    <div id="emtFeedback" class="alert py-2 px-3 small rounded-3 mt-3 mb-0" style="display:none;"></div>
+                </div>
+
+                <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor qilish</button>
+                    <button type="submit" id="btnSubmitEmt" class="btn btn-primary rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;">
+                        <i class="bi bi-save-fill me-1"></i>Saqlash
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 4. DARS SOATINI BOSHQA O'QITUVCHIGA O'TKAZISH MODALI -->
+<div class="modal fade" id="transferTimeslotTeacherModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 540px;">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form id="transferTimeslotTeacherForm" method="post" onsubmit="submitTransferTimeslotTeacherForm(event)">
+                {% csrf_token %}
+                <input type="hidden" name="force_conflict" id="tttForceConflict" value="0">
+                <div class="modal-header border-0 py-3 px-4" style="background: linear-gradient(135deg, #10b981, #059669);">
+                    <div class="d-flex align-items-center gap-2 text-white">
+                        <div style="width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;">
+                            <i class="bi bi-person-lines-fill fs-5"></i>
+                        </div>
+                        <div>
+                            <h6 class="modal-title fw-bold text-white mb-0">Dars soatini boshqa o'qituvchiga o'tkazish</h6>
+                            <small class="text-white opacity-75" id="tttSubtitle">TimeSlot</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Yopish"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-dark">1. Yangi O'qituvchini tanlang *</label>
+                        <select name="target_teacher_id" id="tttTeacherSelect" class="form-select rounded-3" required onchange="onTttTeacherChanged()">
+                            <option value="">Yuklanmoqda...</option>
+                        </select>
+                    </div>
+
+                    <div id="tttLiveConflictBox" class="alert alert-warning py-2 px-3 small rounded-3 mb-3" style="display:none;">
+                        <div id="tttLiveConflictText" class="mb-2"></div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="tttForceCheck" onchange="document.getElementById('tttForceConflict').value = this.checked ? '1' : '0';">
+                            <label class="form-check-label fw-bold text-dark" for="tttForceCheck">Jadval to'qnashuviga qaramay baribir o'tkazish</label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-dark">2. Qayerga o'tkazilsin?</label>
+                        <div class="d-flex flex-column gap-2">
+                            <div class="form-check p-2 px-3 rounded-3 border bg-light">
+                                <input class="form-check-input" type="radio" name="mode" id="tttModeExisting" value="existing_group" checked onchange="toggleTttMode()">
+                                <label class="form-check-label small fw-semibold text-dark" for="tttModeExisting">
+                                    O'qituvchining mavjud guruhiga o'tkazish
+                                </label>
+                            </div>
+                            <div class="form-check p-2 px-3 rounded-3 border bg-light">
+                                <input class="form-check-input" type="radio" name="mode" id="tttModeNew" value="new_group" onchange="toggleTttMode()">
+                                <label class="form-check-label small fw-semibold text-dark" for="tttModeNew">
+                                    Yangi guruh ochib, shu dars soati va o'quvchilarni o'tkazish
+                                </label>
+                            </div>
+                            <div class="form-check p-2 px-3 rounded-3 border bg-light">
+                                <input class="form-check-input" type="radio" name="mode" id="tttModeWhole" value="whole_group" onchange="toggleTttMode()">
+                                <label class="form-check-label small fw-semibold text-dark" for="tttModeWhole">
+                                    Butun guruhni (barcha soatlari bilan) yangi o'qituvchiga o'tkazish
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="tttExistingGroupWrap" class="mb-3">
+                        <label class="form-label small fw-bold text-dark">Maqsadli guruh *</label>
+                        <select name="target_group_id" id="tttTargetGroupSelect" class="form-select rounded-3">
+                            <option value="">Avval o'qituvchini tanlang...</option>
+                        </select>
+                    </div>
+
+                    <div id="tttNewGroupWrap" class="mb-3" style="display:none;">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-dark">Yangi guruh nomi (Lotin) *</label>
+                                <input type="text" name="new_group_name" id="tttNewGroupName" class="form-control rounded-3">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-dark">Fan nomi (Lotin)</label>
+                                <input type="text" name="new_group_subject" id="tttNewGroupSubject" class="form-control rounded-3">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold text-dark">Sabab / izoh (ixtiyoriy)</label>
+                        <input type="text" name="reason" id="tttReason" class="form-control rounded-3" placeholder="Masalan: O'qituvchi yuklamasi qayta taqsimlandi">
+                    </div>
+
+                    <div id="tttFeedback" class="alert py-2 px-3 small rounded-3 mt-3 mb-0" style="display:none;"></div>
+                </div>
+
+                <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Bekor qilish</button>
+                    <button type="submit" id="btnSubmitTtt" class="btn btn-success rounded-pill px-4 fw-bold" style="background:linear-gradient(135deg,#10b981,#059669);border:none;">
+                        <i class="bi bi-check-circle-fill me-1"></i>O'tkazish
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+let _transferCatalogCache = null;
+let _tttCurrentSlotMeta = { id: null, groupId: null, days: '', start: '', end: '' };
+
+async function loadTransferCatalog(forceReload = false) {
+    if (_transferCatalogCache && !forceReload) return _transferCatalogCache;
+    const resp = await fetch("{% url 'api_groups_timeslots' %}", {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    const data = await resp.json();
+    if (data.status === 'success') {
+        _transferCatalogCache = data;
+    }
+    return _transferCatalogCache || { groups: [], teachers: [] };
+}
+
+// ── 1. O'QUVCHI(LAR)NI BOSHQA GURUHGA O'TKAZISH ─────────────────────
+async function openTransferStudentModal(studentIds, labelText, currentGroupId = null) {
+    const idsArr = Array.isArray(studentIds) ? studentIds : [studentIds];
+    document.getElementById('tsModalStudentIds').value = idsArr.join(',');
+    document.getElementById('tsModalSubtitle').textContent = labelText || `${idsArr.length} ta o'quvchi`;
+    document.getElementById('tsModalReason').value = '';
+    const fb = document.getElementById('tsModalFeedback');
+    fb.style.display = 'none';
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('transferStudentModal'));
+    modal.show();
+
+    const catalog = await loadTransferCatalog(true);
+    const grpSelect = document.getElementById('tsModalGroupSelect');
+    grpSelect.innerHTML = '<option value="">-- Guruhni tanlang --</option>';
+    catalog.groups.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g.id;
+        const brSuffix = g.branch_name ? ` [${g.branch_name}]` : '';
+        opt.textContent = `${g.name} — ${g.teacher_name}${brSuffix} (${g.time_slots.length} soat)`;
+        if (currentGroupId && String(g.id) === String(currentGroupId)) {
+            opt.textContent += ' (joriy)';
+        }
+        grpSelect.appendChild(opt);
+    });
+    document.getElementById('tsModalTimeslotSelect').innerHTML = '<option value="">Avval guruhni tanlang...</option>';
+    document.getElementById('tsModalNoSlotsWarn').style.display = 'none';
+}
+
+function onTransferGroupChanged() {
+    const grpId = document.getElementById('tsModalGroupSelect').value;
+    const tsSelect = document.getElementById('tsModalTimeslotSelect');
+    const warn = document.getElementById('tsModalNoSlotsWarn');
+    tsSelect.innerHTML = '';
+    warn.style.display = 'none';
+
+    if (!grpId || !_transferCatalogCache) {
+        tsSelect.innerHTML = '<option value="">Avval guruhni tanlang...</option>';
+        return;
+    }
+    const grp = _transferCatalogCache.groups.find(g => String(g.id) === String(grpId));
+    if (!grp || !grp.time_slots.length) {
+        tsSelect.innerHTML = '<option value="">Dars soati mavjud emas</option>';
+        warn.style.display = 'block';
+        return;
+    }
+    if (grp.time_slots.length > 1) {
+        const defOpt = document.createElement('option');
+        defOpt.value = '';
+        defOpt.textContent = '-- Dars soatini tanlang --';
+        tsSelect.appendChild(defOpt);
+    }
+    grp.time_slots.forEach(ts => {
+        const opt = document.createElement('option');
+        opt.value = ts.id;
+        opt.textContent = ts.label;
+        tsSelect.appendChild(opt);
+    });
+    // Agar faqat 1 ta TimeSlot bo'lsa avtomatik tanlanadi
+    if (grp.time_slots.length === 1) {
+        tsSelect.value = grp.time_slots[0].id;
+    }
+}
+
+async function submitTransferStudentForm(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('btnSubmitTransferStudent');
+    const fb = document.getElementById('tsModalFeedback');
+    btn.disabled = true;
+    fb.style.display = 'none';
+    try {
+        const resp = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+        btn.disabled = false;
+        if (data.status === 'success') {
+            fb.className = 'alert alert-success py-2 px-3 small rounded-3 mt-3 mb-0';
+            fb.textContent = data.message;
+            fb.style.display = 'block';
+            setTimeout(() => window.location.reload(), 700);
+        } else {
+            fb.className = 'alert alert-danger py-2 px-3 small rounded-3 mt-3 mb-0';
+            fb.textContent = data.message || "Xatolik yuz berdi.";
+            fb.style.display = 'block';
+        }
+    } catch (err) {
+        btn.disabled = false;
+        fb.className = 'alert alert-danger py-2 px-3 small rounded-3 mt-3 mb-0';
+        fb.textContent = "Server bilan bog'lanishda xatolik.";
+        fb.style.display = 'block';
+    }
+}
+
+// ── 2A. O'QUVCHI(LAR) DARS SOATINI ALMASHTIRISH ─────────────────────
+async function openChangeStudentTimeslotModal(groupId, currentSlotId, studentIds, labelText) {
+    const idsArr = Array.isArray(studentIds) ? studentIds : [studentIds];
+    const form = document.getElementById('changeStudentTimeslotForm');
+    form.action = `/admin/group/${groupId}/timeslot/change-students/`;
+    document.getElementById('cstStudentIds').value = idsArr.join(',');
+    document.getElementById('cstSubtitle').textContent = labelText || `${idsArr.length} ta o'quvchi`;
+    document.getElementById('cstForceConflict').value = '0';
+    document.getElementById('cstForceCheck').checked = false;
+    document.getElementById('cstConflictBox').style.display = 'none';
+    document.getElementById('cstFeedback').style.display = 'none';
+    document.getElementById('cstReason').value = '';
+    document.getElementById('cstModeExisting').checked = true;
+    toggleCstMode();
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('changeStudentTimeslotModal'));
+    modal.show();
+
+    const catalog = await loadTransferCatalog(true);
+    const grp = catalog.groups.find(g => String(g.id) === String(groupId));
+    const sel = document.getElementById('cstExistingSelect');
+    sel.innerHTML = '';
+    const otherSlots = grp ? grp.time_slots.filter(s => String(s.id) !== String(currentSlotId)) : [];
+    if (otherSlots.length === 0) {
+        sel.innerHTML = '<option value="">Boshqa dars soati yo\'q — "Yangi soat yaratish" ni tanlang</option>';
+        document.getElementById('cstModeNew').checked = true;
+        toggleCstMode();
+    } else {
+        otherSlots.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.label;
+            sel.appendChild(opt);
+        });
+    }
+}
+
+function toggleCstMode() {
+    const isNew = document.getElementById('cstModeNew').checked;
+    document.getElementById('cstExistingSection').style.display = isNew ? 'none' : 'block';
+    document.getElementById('cstNewSection').style.display = isNew ? 'block' : 'none';
+}
+
+async function submitChangeStudentTimeslotForm(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('btnSubmitCst');
+    const fb = document.getElementById('cstFeedback');
+    const cBox = document.getElementById('cstConflictBox');
+    btn.disabled = true;
+    fb.style.display = 'none';
+    try {
+        const resp = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+        btn.disabled = false;
+        if (data.status === 'success') {
+            cBox.style.display = 'none';
+            fb.className = 'alert alert-success py-2 px-3 small rounded-3 mt-3 mb-0';
+            fb.textContent = data.message;
+            fb.style.display = 'block';
+            setTimeout(() => window.location.reload(), 700);
+        } else if (data.status === 'conflict') {
+            const lines = (data.conflicts || []).map(c => `• ${c.message}`).join('<br>');
+            document.getElementById('cstConflictText').innerHTML = lines || data.message;
+            cBox.style.display = 'block';
+        } else {
+            fb.className = 'alert alert-danger py-2 px-3 small rounded-3 mt-3 mb-0';
+            fb.textContent = data.message || "Xatolik yuz berdi.";
+            fb.style.display = 'block';
+        }
+    } catch (err) {
+        btn.disabled = false;
+        fb.className = 'alert alert-danger py-2 px-3 small rounded-3 mt-3 mb-0';
+        fb.textContent = "Server bilan bog'lanishda xatolik.";
+        fb.style.display = 'block';
+    }
+}
+
+// ── 2B. TIMESLOT VAQTINI TAHRIRLASH / BIRLASHTIRISH ──────────────────
+async function openEditMergeTimeslotModal(tsId, groupId, days, startTime, endTime) {
+    const form = document.getElementById('editMergeTimeslotForm');
+    form.action = `/admin/timeslot/${tsId}/update-or-merge/`;
+    document.getElementById('emtSubtitle').textContent = `${days} (${startTime}–${endTime})`;
+    document.getElementById('emtDays').value = days;
+    document.getElementById('emtStart').value = startTime;
+    document.getElementById('emtEnd').value = endTime;
+    document.getElementById('emtReason').value = '';
+    document.getElementById('emtForceConflict').value = '0';
+    document.getElementById('emtForceCheck').checked = false;
+    document.getElementById('emtConflictBox').style.display = 'none';
+    document.getElementById('emtFeedback').style.display = 'none';
+    document.getElementById('emtModeEdit').checked = true;
+    toggleEmtMode();
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('editMergeTimeslotModal'));
+    modal.show();
+
+    const catalog = await loadTransferCatalog(true);
+    const mergeSel = document.getElementById('emtMergeSelect');
+    mergeSel.innerHTML = '<option value="">-- Maqsadli dars soatini tanlang --</option>';
+    catalog.groups.forEach(g => {
+        g.time_slots.forEach(s => {
+            if (String(s.id) === String(tsId)) return;
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            const prefix = String(g.id) === String(groupId) ? '[Shu guruh] ' : `[${g.name}] `;
+            opt.textContent = `${prefix}${s.label}`;
+            mergeSel.appendChild(opt);
+        });
+    });
+}
+
+function toggleEmtMode() {
+    const isMerge = document.getElementById('emtModeMerge').checked;
+    document.getElementById('emtEditSection').style.display = isMerge ? 'none' : 'block';
+    document.getElementById('emtMergeSection').style.display = isMerge ? 'block' : 'none';
+}
+
+async function submitEditMergeTimeslotForm(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('btnSubmitEmt');
+    const fb = document.getElementById('emtFeedback');
+    const cBox = document.getElementById('emtConflictBox');
+    btn.disabled = true;
+    fb.style.display = 'none';
+    try {
+        const resp = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+        btn.disabled = false;
+        if (data.status === 'success') {
+            cBox.style.display = 'none';
+            fb.className = 'alert alert-success py-2 px-3 small rounded-3 mt-3 mb-0';
+            fb.textContent = data.message;
+            fb.style.display = 'block';
+            setTimeout(() => window.location.reload(), 700);
+        } else if (data.status === 'conflict') {
+            const lines = (data.conflicts || []).map(c => `• ${c.message}`).join('<br>');
+            document.getElementById('emtConflictText').innerHTML = lines || data.message;
+            cBox.style.display = 'block';
+        } else {
+            fb.className = 'alert alert-danger py-2 px-3 small rounded-3 mt-3 mb-0';
+            fb.textContent = data.message || "Xatolik yuz berdi.";
+            fb.style.display = 'block';
+        }
+    } catch (err) {
+        btn.disabled = false;
+        fb.className = 'alert alert-danger py-2 px-3 small rounded-3 mt-3 mb-0';
+        fb.textContent = "Server bilan bog'lanishda xatolik.";
+        fb.style.display = 'block';
+    }
+}
+
+// ── 3. TIMESLOT NI BOSHQA O'QITUVCHIGA O'TKAZISH ─────────────────────
+async function openTransferTimeslotTeacherModal(tsId, groupId, groupName, groupSubject, days, startTime, endTime, activeCount) {
+    _tttCurrentSlotMeta = { id: tsId, groupId: groupId, days: days, start: startTime, end: endTime };
+    const form = document.getElementById('transferTimeslotTeacherForm');
+    form.action = `/admin/timeslot/${tsId}/transfer-teacher/`;
+    document.getElementById('tttSubtitle').textContent = `${days} (${startTime}–${endTime}) • ${activeCount} ta faol o'quvchi`;
+    document.getElementById('tttNewGroupName').value = groupName || '';
+    document.getElementById('tttNewGroupSubject').value = groupSubject || groupName || '';
+    document.getElementById('tttReason').value = '';
+    document.getElementById('tttForceConflict').value = '0';
+    document.getElementById('tttForceCheck').checked = false;
+    document.getElementById('tttLiveConflictBox').style.display = 'none';
+    document.getElementById('tttFeedback').style.display = 'none';
+    document.getElementById('tttModeExisting').checked = true;
+    toggleTttMode();
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('transferTimeslotTeacherModal'));
+    modal.show();
+
+    const catalog = await loadTransferCatalog(true);
+    const tSel = document.getElementById('tttTeacherSelect');
+    tSel.innerHTML = '<option value="">-- Yangi o\'qituvchini tanlang --</option>';
+    catalog.teachers.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = `${t.name}` + (t.phone ? ` (${t.phone})` : '') + ` [${t.groups.length} guruh]`;
+        tSel.appendChild(opt);
+    });
+    document.getElementById('tttTargetGroupSelect').innerHTML = '<option value="">Avval o\'qituvchini tanlang...</option>';
+}
+
+async function onTttTeacherChanged() {
+    const teacherId = document.getElementById('tttTeacherSelect').value;
+    const grpSel = document.getElementById('tttTargetGroupSelect');
+    const cBox = document.getElementById('tttLiveConflictBox');
+    document.getElementById('tttForceConflict').value = '0';
+    document.getElementById('tttForceCheck').checked = false;
+    cBox.style.display = 'none';
+    grpSel.innerHTML = '';
+
+    if (!teacherId || !_transferCatalogCache) {
+        grpSel.innerHTML = '<option value="">Avval o\'qituvchini tanlang...</option>';
+        return;
+    }
+
+    const teacher = _transferCatalogCache.teachers.find(t => String(t.id) === String(teacherId));
+    const availableGroups = teacher ? teacher.groups.filter(g => String(g.id) !== String(_tttCurrentSlotMeta.groupId)) : [];
+    if (availableGroups.length === 0) {
+        grpSel.innerHTML = '<option value="">Mavjud guruh yo\'q — "Yangi guruh ochish" ni tanlang</option>';
+        document.getElementById('tttModeNew').checked = true;
+        toggleTttMode();
+    } else {
+        availableGroups.forEach(g => {
+            const opt = document.createElement('option');
+            opt.value = g.id;
+            opt.textContent = `${g.name} (${g.subject})`;
+            grpSel.appendChild(opt);
+        });
+    }
+
+    // Real-vaqtda o'qituvchi jadvali to'qnashuvini tekshirish
+    try {
+        const params = new URLSearchParams({
+            teacher_id: teacherId,
+            days: _tttCurrentSlotMeta.days,
+            start_time: _tttCurrentSlotMeta.start,
+            end_time: _tttCurrentSlotMeta.end,
+            exclude_timeslot_id: _tttCurrentSlotMeta.id || ''
+        });
+        const resp = await fetch(`{% url 'api_teacher_conflict_check' %}?${params.toString()}`, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+        if (data.has_conflicts && data.conflicts.length) {
+            document.getElementById('tttLiveConflictText').innerHTML = data.conflicts.map(c => `• ${c.message}`).join('<br>');
+            cBox.style.display = 'block';
+        }
+    } catch (err) {
+        console.warn("Conflict check failed:", err);
+    }
+}
+
+function toggleTttMode() {
+    const mode = document.querySelector('input[name="mode"]:checked')?.value || 'existing_group';
+    document.getElementById('tttExistingGroupWrap').style.display = (mode === 'existing_group') ? 'block' : 'none';
+    document.getElementById('tttNewGroupWrap').style.display = (mode === 'new_group') ? 'block' : 'none';
+}
+
+async function submitTransferTimeslotTeacherForm(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('btnSubmitTtt');
+    const fb = document.getElementById('tttFeedback');
+    const cBox = document.getElementById('tttLiveConflictBox');
+    btn.disabled = true;
+    fb.style.display = 'none';
+    try {
+        const resp = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+        btn.disabled = false;
+        if (data.status === 'success') {
+            fb.className = 'alert alert-success py-2 px-3 small rounded-3 mt-3 mb-0';
+            fb.textContent = data.message;
+            fb.style.display = 'block';
+            setTimeout(() => window.location.reload(), 800);
+        } else if (data.status === 'conflict') {
+            document.getElementById('tttLiveConflictText').innerHTML = (data.conflicts || []).map(c => `• ${c.message}`).join('<br>') || data.message;
+            cBox.style.display = 'block';
+        } else {
+            fb.className = 'alert alert-danger py-2 px-3 small rounded-3 mt-3 mb-0';
+            fb.textContent = data.message || "Xatolik yuz berdi.";
+            fb.style.display = 'block';
+        }
+    } catch (err) {
+        btn.disabled = false;
+        fb.className = 'alert alert-danger py-2 px-3 small rounded-3 mt-3 mb-0';
+        fb.textContent = "Server bilan bog'lanishda xatolik.";
+        fb.style.display = 'block';
+    }
+}
+</script>

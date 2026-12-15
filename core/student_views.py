@@ -748,8 +748,10 @@ def admin_deleted_student_restore(request, id):
 def admin_deleted_student_delete_permanent(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
+    ds = get_object_or_404(DeletedStudent, id=id)
+    if not enforce_branch_access(request, ds.branch_id or (ds.group.branch_id if ds.group else None)):
+        return render_403(request, "Boshqa filial arxiv o'quvchisini o'chirish taqiqlangan!")
     if request.method == 'POST':
-        ds = get_object_or_404(DeletedStudent, id=id)
         if ds.student_id:
             # Bazadan jismonan o'chirmasdan Soft Delete bajaramiz (Attendance/Payment tarixi saqlanadi)
             student = Student.all_objects.filter(id=ds.student_id).first()
@@ -800,7 +802,10 @@ def admin_student_edit(request, id):
                 student.payment_rate = int(payment_rate_raw)
 
             if timeslot_id_raw and timeslot_id_raw.isdigit():
-                student.time_slot = get_object_or_404(TimeSlot, id=int(timeslot_id_raw))
+                new_ts = get_object_or_404(TimeSlot.objects.select_related('group'), id=int(timeslot_id_raw))
+                if not enforce_branch_access(request, new_ts.group.branch_id):
+                    return render_403(request, "O'quvchini boshqa filial guruhiga o'tkazish taqiqlangan!")
+                student.time_slot = new_ts
 
             if 'is_active' in request.POST:
                 student.is_active = request.POST.get('is_active') in ('1', 'on', 'true', True)
@@ -904,8 +909,11 @@ def admin_temp_student_assign(request, id):
 def admin_temp_student_delete(request, id):
     if not is_admin_or_manager(request):
         return redirect('home')
+    temp = get_object_or_404(TemporaryStudent, id=id)
+    if not enforce_branch_access(request, temp.branch_id):
+        return render_403(request, "Boshqa filial vaqtinchalik o'quvchisini o'chirish taqiqlangan!")
     if request.method == 'POST':
-        get_object_or_404(TemporaryStudent, id=id).delete()
+        temp.delete()
     return redirect('admin_temp_students')
 
 
@@ -928,6 +936,8 @@ def _check_student_access(request, student: Student, allow_session_admin: bool =
         )
         if not owns_student:
             return False, "Bu o'quvchi sizning guruhingizga tegishli emas"
+    if not enforce_branch_access(request, student.branch_id):
+        return False, "Boshqa filial o'quvchisini o'zgartirish taqiqlangan"
     return True, None
 
 
@@ -1008,7 +1018,8 @@ def _get_admin_user(request):
 @admin_required
 def admin_chat_list(request):
     admin_user = _get_admin_user(request)
-    teachers = Teacher.objects.select_related('user').all()
+    active_branch = get_active_branch(request)
+    teachers = apply_branch_filter(Teacher.objects.select_related('user', 'branch').all(), branch=active_branch)
     unread_map = {}
     if admin_user:
         unread_qs = (
@@ -1025,7 +1036,9 @@ def admin_chat_list(request):
 @admin_required
 def admin_chat_detail(request, teacher_id):
     admin_user = _get_admin_user(request)
-    teacher = get_object_or_404(Teacher.objects.select_related('user'), id=teacher_id)
+    teacher = get_object_or_404(Teacher.objects.select_related('user', 'branch'), id=teacher_id)
+    if not enforce_branch_access(request, teacher.branch_id):
+        return render_403(request, "Boshqa filial o'qituvchisi bilan chatga kirish taqiqlangan!")
     t_user = teacher.user
 
     if admin_user:

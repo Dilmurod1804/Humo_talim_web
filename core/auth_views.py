@@ -45,12 +45,14 @@ def _send_otp(email: str, otp: str, subject: str = "HUMO O'quv markazi \u2013 OT
 # ─────────────────────────────────────────────
 
 def is_admin_user(request):
-    """Foydalanuvchi Markaz Rahbari (Superuser yoki role='admin') ekanligini aniqlash."""
+    """Foydalanuvchi Global Markaz Rahbari (Superuser yoki branch=None role='admin') ekanligini aniqlash."""
     if not request:
         return False
     user = getattr(request, 'user', None)
     if user and user.is_authenticated:
-        if getattr(user, 'role', '') == 'admin' or user.is_superuser:
+        if user.is_superuser:
+            return True
+        if getattr(user, 'role', '') == 'admin' and not getattr(user, 'branch_id', None):
             return True
         if getattr(user, 'role', '') in ('manager', 'teacher'):
             return False
@@ -162,8 +164,30 @@ def home(request):
 
 def user_logout(request):
     request.session.pop('admin_authenticated', None)
+    request.session.pop('active_branch_id', None)
+    request.session.pop('selected_branch_id', None)
     logout(request)
     return redirect('home')
+
+
+def _lock_user_branch_in_session(request, user):
+    """Filialga biriktirilgan foydalanuvchi login qilganda session ni o'z filialiga qulflaydi."""
+    branch_id = getattr(user, 'branch_id', None)
+    if not branch_id:
+        for attr in ('manager_profile', 'teacher_profile'):
+            try:
+                prof = getattr(user, attr, None)
+                if prof and getattr(prof, 'branch_id', None):
+                    branch_id = prof.branch_id
+                    break
+            except Exception:
+                continue
+    if branch_id:
+        request.session['active_branch_id'] = branch_id
+        request.session['selected_branch_id'] = branch_id
+    else:
+        request.session.pop('active_branch_id', None)
+        request.session.pop('selected_branch_id', None)
 
 
 # ─────────────────────────────────────────────
@@ -173,17 +197,33 @@ def user_logout(request):
 def admin_login(request):
     if is_admin_user(request):
         return redirect('admin_dashboard')
+    if is_manager_user(request):
+        return redirect('manager_dashboard')
 
     error = None
     if request.method == 'POST':
         username = request.POST.get('login', '').strip()
         password = request.POST.get('password', '').strip()
 
+        # Bloklangan foydalanuvchini aniq xabar bilan ogohlantirish
+        inactive_user = CustomUser.objects.filter(username=username, is_active=False).first()
+        if inactive_user and inactive_user.check_password(password):
+            error = "Ushbu hisob vaqtincha bloklangan. Bosh direktor bilan bog'laning."
+            return render(request, 'admin_login.html', {'error': error})
+
         user = authenticate(request, username=username, password=password)
-        if user is not None and (getattr(user, 'role', '') == 'admin' or user.is_superuser or user.is_staff):
+        if user is not None and (user.is_superuser or (getattr(user, 'role', '') == 'admin' and not getattr(user, 'branch_id', None)) or (user.is_staff and getattr(user, 'role', '') not in ('manager', 'teacher'))):
             login(request, user)
             request.session['admin_authenticated'] = True
+            request.session.pop('active_branch_id', None)
+            request.session.pop('selected_branch_id', None)
             return redirect('admin_dashboard')
+        elif user is not None and (getattr(user, 'role', '') == 'manager' or getattr(user, 'manager_profile', None) is not None):
+            # Filial direktori / menejer admin-login dan kirsa ham hech qachon Global Admin paneliga tushmaydi!
+            request.session.pop('admin_authenticated', None)
+            login(request, user)
+            _lock_user_branch_in_session(request, user)
+            return redirect('manager_dashboard')
         elif username == 'SSs12345' and password == '70s097oo':
             admin_user = CustomUser.objects.filter(username='SSs12345').first()
             if admin_user:
@@ -207,6 +247,8 @@ def admin_login(request):
 
 def admin_logout(request):
     request.session.pop('admin_authenticated', None)
+    request.session.pop('active_branch_id', None)
+    request.session.pop('selected_branch_id', None)
     logout(request)
     return redirect('home')
 
@@ -254,12 +296,21 @@ def teacher_login(request):
     if request.method == 'POST':
         u = (request.POST.get('login') or request.POST.get('username') or '').strip()
         p = request.POST.get('password', '').strip()
+        inactive_user = CustomUser.objects.filter(username=u, is_active=False).first()
+        if inactive_user and inactive_user.check_password(p):
+            error = "Ushbu hisob vaqtincha bloklangan. Bosh direktor bilan bog'laning."
+            return render(request, 'teacher_login.html', {'error': error, 'role_name': "Tarbiyachi va Xodimlar"})
+
         user = authenticate(request, username=u, password=p)
         if user:
             request.session.pop('admin_authenticated', None)
             login(request, user)
-            if getattr(user, 'role', '') == 'admin' or user.is_superuser:
+            if (getattr(user, 'role', '') == 'admin' and not getattr(user, 'branch_id', None)) or user.is_superuser:
                 request.session['admin_authenticated'] = True
+                request.session.pop('active_branch_id', None)
+                request.session.pop('selected_branch_id', None)
+            else:
+                _lock_user_branch_in_session(request, user)
             return _redirect_staff_user(user)
         error = "Login yoki parol noto'g'ri."
     return render(request, 'teacher_login.html', {'error': error, 'role_name': "Tarbiyachi va Xodimlar"})
@@ -273,12 +324,21 @@ def manager_login(request):
     if request.method == 'POST':
         u = (request.POST.get('login') or request.POST.get('username') or '').strip()
         p = request.POST.get('password', '').strip()
+        inactive_user = CustomUser.objects.filter(username=u, is_active=False).first()
+        if inactive_user and inactive_user.check_password(p):
+            error = "Ushbu filial direktori hisobi bloklangan. Bosh direktor bilan bog'laning."
+            return render(request, 'manager_login.html', {'error': error})
+
         user = authenticate(request, username=u, password=p)
         if user:
             request.session.pop('admin_authenticated', None)
             login(request, user)
-            if getattr(user, 'role', '') == 'admin' or user.is_superuser:
+            if (getattr(user, 'role', '') == 'admin' and not getattr(user, 'branch_id', None)) or user.is_superuser:
                 request.session['admin_authenticated'] = True
+                request.session.pop('active_branch_id', None)
+                request.session.pop('selected_branch_id', None)
+            else:
+                _lock_user_branch_in_session(request, user)
             return _redirect_staff_user(user)
         error = "Login yoki parol noto'g'ri."
     return render(request, 'manager_login.html', {'error': error})

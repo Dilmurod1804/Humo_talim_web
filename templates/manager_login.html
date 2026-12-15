@@ -6,13 +6,13 @@
 {% block content %}
 <div class="auth-wrapper">
     <!-- Floating Background Glass Orbs -->
-    <div class="auth-bg-blob auth-blob-1" style="background: radial-gradient(circle, #f59e0b, #d97706);"></div>
-    <div class="auth-bg-blob auth-blob-2" style="background: radial-gradient(circle, #f97316, #ea580c);"></div>
-    <div class="auth-bg-blob auth-blob-3" style="background: radial-gradient(circle, #fbbf24, #f59e0b);"></div>
+    <div class="auth-bg-blob auth-blob-1" style="background: radial-gradient(circle, #60a5fa, #2563eb);"></div>
+    <div class="auth-bg-blob auth-blob-2" style="background: radial-gradient(circle, #93c5fd, #3b82f6);"></div>
+    <div class="auth-bg-blob auth-blob-3" style="background: radial-gradient(circle, #bfdbfe, #60a5fa);"></div>
 
     <div class="glass-auth-card text-center">
         <!-- Manager Badge Icon -->
-        <div class="auth-icon-badge" style="background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 10px 25px rgba(245,158,11,0.4);">
+        <div class="auth-icon-badge" style="background: linear-gradient(135deg, #1e3a8a, #2563eb); box-shadow: 0 10px 25px rgba(37,99,235,0.28);">
             <i class="bi bi-briefcase-fill text-white"></i>
         </div>
 
@@ -33,7 +33,7 @@
             <div class="auth-input-group">
                 <label for="manager_login_input">Menejer Logini</label>
                 <div class="auth-input-wrapper">
-                    <i class="bi bi-person-badge-fill auth-input-icon text-warning"></i>
+                    <i class="bi bi-person-badge-fill auth-input-icon text-primary"></i>
                     <input type="text" id="manager_login_input" name="login" class="auth-input" 
                            placeholder="Masalan: m_jas_123" required autofocus>
                 </div>
@@ -42,7 +42,7 @@
             <div class="auth-input-group">
                 <label for="manager_pwd_input">Parol</label>
                 <div class="auth-input-wrapper">
-                    <i class="bi bi-shield-lock-fill auth-input-icon text-warning"></i>
+                    <i class="bi bi-shield-lock-fill auth-input-icon text-primary"></i>
                     <input type="password" id="manager_pwd_input" name="password" class="auth-input" 
                            placeholder="••••••••" required>
                     <button type="button" class="auth-toggle-pwd" onclick="togglePassword('manager_pwd_input', this)" title="Parolni ko'rsatish">
@@ -51,7 +51,7 @@
                 </div>
             </div>
 
-            <button type="submit" class="auth-submit-btn" style="background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 8px 24px rgba(245,158,11,0.35);">
+            <button type="submit" class="auth-submit-btn" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); box-shadow: 0 8px 24px rgba(37,99,235,0.28);">
                 <i class="bi bi-box-arrow-in-right fs-5"></i>
                 <span>Tizimga Kirish</span>
             </button>
@@ -62,11 +62,11 @@
         </div>
 
         <div class="d-flex flex-column gap-2">
-            <a href="{% url 'teacher_login' %}" class="btn btn-outline-light rounded-pill py-2 small fw-semibold">
-                <i class="bi bi-person-workspace me-1 text-success"></i> O'qituvchi sifatida kirish
+            <a href="{% url 'teacher_login' %}" class="btn btn-outline-primary rounded-pill py-2 small fw-semibold">
+                <i class="bi bi-person-workspace me-1 text-primary"></i> O'qituvchi sifatida kirish
             </a>
-            <a href="{% url 'admin_login' %}" class="btn btn-outline-light rounded-pill py-2 small fw-semibold">
-                <i class="bi bi-shield-lock-fill me-1 text-warning"></i> Admin sifatida kirish
+            <a href="{% url 'admin_login' %}" class="btn btn-outline-primary rounded-pill py-2 small fw-semibold">
+                <i class="bi bi-shield-lock-fill me-1 text-primary"></i> Admin sifatida kirish
             </a>
         </div>
     </div>

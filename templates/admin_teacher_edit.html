@@ -8,9 +8,11 @@
             <div class="text-center mb-4">
                 <div class="position-relative d-inline-block">
                     {% if teacher.photo %}
-                    <img src="{{ teacher.photo.url }}" alt="{{ teacher.first_name }}" style="width: 80px; height: 80px; border-radius: 22px; object-fit: cover; border: 3px solid #10b981; box-shadow: 0 8px 24px rgba(16,185,129,0.3);">
+                    <img src="{{ teacher.photo.url }}" alt="{{ teacher.first_name }} {{ teacher.last_name }}"
+                         onerror="humoAvatarFallback(this, '{{ teacher.first_name|slice:':1'|escapejs }}{{ teacher.last_name|slice:':1'|escapejs }}')"
+                         style="width: 80px; height: 80px; border-radius: 16px; object-fit: cover; border: 2px solid #2563eb; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);">
                     {% else %}
-                    <div style="background:linear-gradient(135deg,#10b981,#059669);border-radius:22px;width:80px;height:80px;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 8px 24px rgba(16,185,129,0.35);">
+                    <div style="background:linear-gradient(135deg,#1e3a8a,#2563eb);border-radius:22px;width:80px;height:80px;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 8px 24px rgba(37,99,235,0.28);">
                         <i class="bi bi-person-fill text-white fs-2"></i>
                     </div>
                     {% endif %}
@@ -122,7 +124,7 @@
                                                 {% elif item.weekday == 2 %}<span class="badge bg-primary">Chor</span>
                                                 {% elif item.weekday == 3 %}<span class="badge bg-info text-dark">Pay</span>
                                                 {% elif item.weekday == 4 %}<span class="badge bg-primary">Ju</span>
-                                                {% elif item.weekday == 5 %}<span class="badge bg-warning text-dark">Sha</span>
+                                                {% elif item.weekday == 5 %}<span class="badge bg-primary text-white">Sha</span>
                                                 {% else %}<span class="badge bg-danger">Yak</span>
                                                 {% endif %}
                                                 {{ item.weekday_name }}
@@ -282,7 +284,7 @@
                         Bekor qilish
                     </a>
                     <button type="submit" class="btn fw-bold text-white rounded-pill px-5 flex-grow-1"
-                            style="background:linear-gradient(135deg,#10b981,#059669);border:none;box-shadow:0 4px 15px rgba(16,185,129,0.35);">
+                            style="background:linear-gradient(135deg,#1e3a8a,#2563eb);border:none;box-shadow:0 4px 15px rgba(37,99,235,0.28);">
                         <i class="bi bi-check-circle-fill me-1"></i> Saqlash
                     </button>
                 </div>

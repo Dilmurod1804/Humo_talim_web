@@ -5,16 +5,18 @@
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
     <div class="d-flex align-items-center gap-3">
         {% if staff.photo %}
-        <img src="{{ staff.photo.url }}" alt="{{ staff.first_name }}" style="width: 58px; height: 58px; border-radius: 18px; object-fit: cover; border: 3px solid #6366f1; box-shadow: 0 6px 20px rgba(99,102,241,0.3);">
+        <img src="{{ staff.photo.url }}" alt="{{ staff.first_name }} {{ staff.last_name }}"
+             onerror="humoAvatarFallback(this, '{{ staff.first_name|slice:':1'|escapejs }}{{ staff.last_name|slice:':1'|escapejs }}')"
+             style="width: 58px; height: 58px; border-radius: 16px; object-fit: cover; border: 2px solid #2563eb; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);">
         {% else %}
-        <div style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:18px;width:58px;height:58px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:1.4rem;">
+        <div style="background:linear-gradient(135deg, #1e3a8a, #2563eb);border-radius:18px;width:58px;height:58px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:1.4rem;">
             {{ staff.last_name|slice:":1" }}{{ staff.first_name|slice:":1" }}
         </div>
         {% endif %}
         <div>
             <div class="d-flex align-items-center gap-2">
                 <h2 class="text-white fw-black mb-0">{{ staff.first_name }} {{ staff.last_name }}</h2>
-                <span class="badge {% if staff.role_title == 'Menejer' %}bg-warning text-dark{% else %}bg-success{% endif %} rounded-pill px-3 py-1 fw-bold">
+                <span class="badge {% if staff.role_title == 'Menejer' %}bg-primary text-white{% else %}bg-success{% endif %} rounded-pill px-3 py-1 fw-bold">
                     {{ staff.role_title }}
                 </span>
             </div>
@@ -23,24 +25,24 @@
     </div>
 
     <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn btn-warning text-dark rounded-pill px-4 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#advanceRequestModal">
+        <button type="button" class="btn btn-primary text-white rounded-pill px-4 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#advanceRequestModal">
             <i class="bi bi-cash-coin me-1"></i> Avans So'rash
         </button>
-        <a href="{% url 'face_id_check_in' %}" target="_blank" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm" style="background:linear-gradient(135deg,#06b6d4,#3b82f6); border:none;">
+        <a href="{% url 'face_id_check_in' %}" target="_blank" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm" style="background:linear-gradient(135deg, #2563eb, #1d4ed8); border:none;">
             <i class="bi bi-camera-fill me-1"></i> Davomat Qilish
         </a>
     </div>
 </div>
 
 <!-- Oyni tanlash & Kademeli Jarima Izohi -->
-<div class="glass-card p-3 mb-4" style="background: rgba(255,255,255,0.2); border: 1.5px solid rgba(255,255,255,0.35);">
+<div class="glass-card p-3 mb-4" style="background: #ffffff; border: 1.5px solid #dbeafe;">
     <form method="get" class="d-flex align-items-center justify-content-between flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2">
             <label class="text-white fw-bold small mb-0"><i class="bi bi-calendar-month me-1"></i>Hisobot Oyi:</label>
             <input type="month" name="month" class="form-control rounded-pill bg-white text-dark fw-bold border-0 shadow-sm" value="{{ current_month }}" onchange="this.form.submit()" style="width: auto;">
         </div>
         <div class="text-white small opacity-85">
-            <i class="bi bi-clock-history me-1 text-warning"></i>Shaxsiy kelish vaqti: <b>{{ staff.work_start_time|time:"H:i" }}</b>
+            <i class="bi bi-clock-history me-1 text-primary"></i>Shaxsiy kelish vaqti: <b>{{ staff.work_start_time|time:"H:i" }}</b>
             {% if not is_teacher and staff.role_title != "O'qituvchi" %}
              | Kademeli jarima: <b>1–5 daq: 0.1%/daq | 5+ daq: 1.0%/daq</b>
             {% endif %}
@@ -80,16 +82,16 @@
     </div>
     {% endif %}
     <div class="{% if is_teacher or staff.role_title == "O'qituvchi" %}col-6 col-md-4 col-lg{% else %}col-6 col-lg-2{% endif %}">
-        <div class="glass-card p-3 text-center h-100" style="background:rgba(255,255,255,0.95); border-top:3px solid #f59e0b;">
-            <div class="text-warning small fw-bold mb-1">
+        <div class="glass-card p-3 text-center h-100" style="background:rgba(255,255,255,0.95); border-top:3px solid #2563eb;">
+            <div class="text-primary small fw-bold mb-1">
                 <i class="bi bi-cash-coin me-1"></i> Avans
             </div>
-            <h5 class="fw-black text-warning mb-0">-{{ salary_summary.total_advance_amount|floatformat:0 }}</h5>
+            <h5 class="fw-black text-primary mb-0">-{{ salary_summary.total_advance_amount|floatformat:0 }}</h5>
             <small class="text-muted">ushlab qolindi</small>
         </div>
     </div>
     <div class="{% if is_teacher or staff.role_title == "O'qituvchi" %}col-6 col-md-4 col-lg{% else %}col-6 col-lg-2{% endif %}">
-        <div class="glass-card p-3 text-center h-100" style="background:rgba(255,255,255,0.95); border-top:3px solid #6366f1;">
+        <div class="glass-card p-3 text-center h-100" style="background:rgba(255,255,255,0.95); border-top:3px solid #2563eb;">
             <div class="text-primary small fw-bold mb-1">
                 <i class="bi bi-award-fill me-1"></i> Bonuslar
             </div>
@@ -113,9 +115,9 @@
 <div class="glass-card mb-4" style="overflow:hidden; background:rgba(255,255,255,0.96);">
     <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
         <h6 class="fw-bold mb-0 text-dark">
-            <i class="bi bi-cash-coin me-2 text-warning"></i>Mening Avans So'rovlarim Tarixi
+            <i class="bi bi-cash-coin me-2 text-primary"></i>Mening Avans So'rovlarim Tarixi
         </h6>
-        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#advanceRequestModal">
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#advanceRequestModal">
             <i class="bi bi-plus-lg me-1"></i>Yangi Avans So'rovi
         </button>
     </div>
@@ -144,7 +146,7 @@
                         {% elif adv.status == 'rejected' %}
                         <span class="badge bg-danger bg-opacity-20 text-danger rounded-pill px-2 py-1"><i class="bi bi-x-circle-fill me-1"></i>Rad etilgan</span>
                         {% else %}
-                        <span class="badge bg-warning bg-opacity-20 text-dark rounded-pill px-2 py-1"><i class="bi bi-hourglass-split me-1"></i>Kutilmoqda</span>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1"><i class="bi bi-hourglass-split me-1"></i>Kutilmoqda</span>
                         {% endif %}
                     </td>
                     <td class="pe-3 small text-muted">{{ adv.admin_comment|default:"—" }}</td>
@@ -186,14 +188,14 @@
                     <td class="ps-4 fw-bold text-dark">{{ log.date|date:"d.m.Y" }}</td>
                     <td>
                         {% if log.check_in_time %}
-                        <span class="badge bg-dark rounded-pill px-3 py-1 font-monospace">
+                        <span class="badge bg-primary rounded-pill px-3 py-1 font-monospace">
                             <i class="bi bi-box-arrow-in-right text-success me-1"></i>{{ log.check_in_time|time:"H:i:s" }}
                         </span>
                         {% else %}—{% endif %}
                     </td>
                     <td>
                         {% if log.check_out_time %}
-                        <span class="badge bg-dark rounded-pill px-3 py-1 font-monospace">
+                        <span class="badge bg-primary rounded-pill px-3 py-1 font-monospace">
                             <i class="bi bi-box-arrow-left text-danger me-1"></i>{{ log.check_out_time|time:"H:i:s" }}
                         </span>
                         {% else %}
@@ -257,7 +259,7 @@
                 {% csrf_token %}
                 <div class="modal-header border-bottom py-3">
                     <h5 class="modal-title fw-bold text-dark">
-                        <i class="bi bi-cash-coin text-warning me-2"></i>Avans So'rovi Yuborish
+                        <i class="bi bi-cash-coin text-primary me-2"></i>Avans So'rovi Yuborish
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -286,7 +288,7 @@
                 </div>
                 <div class="modal-footer border-top py-2">
                     <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Bekor qilish</button>
-                    <button type="submit" class="btn btn-warning text-dark fw-bold rounded-pill px-4">
+                    <button type="submit" class="btn btn-primary text-white fw-bold rounded-pill px-4">
                         <i class="bi bi-send-fill me-1"></i>So'rovni Yuborish
                     </button>
                 </div>

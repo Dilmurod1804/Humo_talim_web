@@ -8,6 +8,14 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
+
+def env_bool(name: str, default: bool = False) -> bool:
+    """Muhit o'zgaruvchisini xavfsiz boolean qiymatga o'giradi."""
+    raw = os.getenv(name)
+    if raw is None or str(raw).strip() == '':
+        return default
+    return str(raw).strip().lower() in ('true', '1', 't', 'yes', 'on')
+
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-humo-change-in-prod')
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 ALLOWED_HOSTS = ['*']
@@ -20,6 +28,9 @@ USE_X_FORWARDED_PORT = True
 
 # ── CSRF Sozlamalari ───────────────────────────────────────────────────────────
 CSRF_TRUSTED_ORIGINS = [
+    'https://humotalim.uz',
+    'https://www.humotalim.uz',
+    'http://humotalim.uz',
     'http://localhost:8000',
     'http://127.0.0.1:8000',
     'http://0.0.0.0:8000',
@@ -66,7 +77,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'core.branch_utils.BranchContextMiddleware',
+    'core.branch_utils.BranchIsolationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -169,7 +180,8 @@ GOOGLE_OAUTH_CLIENT_ID = os.getenv('GOOGLE_OAUTH_CLIENT_ID', '')
 GOOGLE_OAUTH_CLIENT_SECRET = os.getenv('GOOGLE_OAUTH_CLIENT_SECRET', '')
 
 # ── SMS Gateway Sozlamalari (Eskiz.uz / Generic) ──────────────────────────────
-SMS_ENABLED = os.getenv('SMS_ENABLED', 'False').lower() in ('true', '1', 't')
+SMS_ENABLED = env_bool('SMS_ENABLED', False)
+SMS_INCLUDE_PAYMENT_LINK = env_bool('SMS_INCLUDE_PAYMENT_LINK', False)
 SMS_PROVIDER = os.getenv('SMS_PROVIDER', 'eskiz')  # 'eskiz', 'generic', yoki 'console'
 # Tayyor Bearer token (.env faylida saqlanadi, kodga yozilmaydi!).
 # Agar token muddati tugasa va ESKIZ_EMAIL/ESKIZ_PASSWORD berilgan bo'lsa — avtomatik yangilanadi.

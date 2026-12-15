@@ -258,7 +258,7 @@ def send_eskiz_sms(
             res_json = {'raw': resp.text}
 
         if resp.status_code in (200, 201):
-            msg_id = str(res_json.get('id') or res_json.get('data', {}).get('id') or '')
+            msg_id = str(res_json.get('id') or (res_json.get('data', {}) or {}).get('id') or '')
             return {
                 'success': True,
                 'status': 'sent',
@@ -267,7 +267,17 @@ def send_eskiz_sms(
                 'response': res_json,
             }
         else:
-            err_msg = res_json.get('message') or f"HTTP {resp.status_code}: {resp.text}"
+            # Eskiz API javobidan haqiqiy xatolik matnini to'liq ajratib olish
+            err_parts = []
+            if isinstance(res_json, dict):
+                if res_json.get('message'):
+                    err_parts.append(str(res_json['message']))
+                if isinstance(res_json.get('data'), dict):
+                    for k, v in res_json['data'].items():
+                        err_parts.append(f"{k}: {v}")
+                elif res_json.get('error'):
+                    err_parts.append(str(res_json['error']))
+            err_msg = " | ".join(p for p in err_parts if p) or f"HTTP {resp.status_code}: {resp.text}"
             return {
                 'success': False,
                 'status': 'failed',
@@ -430,6 +440,7 @@ def send_payment_reminders_to_paid_students(
     failed_count = 0
     skipped_count = 0
     skipped_mahalla_count = 0
+    skipped_no_phone_count = 0
     details = []
 
     # 1. Bitta so'rov bilan avval yuborilgan o'quvchilarni olish (N+1 query muammosini oldini olish)
@@ -468,15 +479,17 @@ def send_payment_reminders_to_paid_students(
             continue
 
         phone_to_use = student.phone_1 or student.phone_2
-        if not phone_to_use:
-            failed_count += 1
+        cleaned_ph = clean_phone_number(phone_to_use)
+        if not cleaned_ph or len(cleaned_ph) < 9:
+            skipped_no_phone_count += 1
+            skipped_count += 1
             details.append({
                 'student_id': student.id,
                 'name': f"{student.first_name} {student.last_name}",
                 'group': student.time_slot.group.name if student.time_slot and student.time_slot.group else "—",
-                'phone': "—",
-                'status': 'no_phone',
-                'error': "Telefon raqami kiritilmagan",
+                'phone': phone_to_use or "—",
+                'status': 'skipped_no_phone',
+                'error': "Telefon raqami kiritilmagan yoki noto'g'ri formatda",
             })
             continue
 
@@ -515,6 +528,7 @@ def send_payment_reminders_to_paid_students(
             'failed': failed_count,
             'skipped': skipped_count,
             'skipped_mahalla': skipped_mahalla_count,
+            'skipped_no_phone': skipped_no_phone_count,
             'dry_run': dry_run,
             'details': details,
         }
@@ -595,6 +609,7 @@ def send_payment_reminders_to_paid_students(
                         'phone': ph,
                         'status': log_status,
                         'error': err_msg,
+                        'response_data': res.get('response', {}),
                         'message_id': msg_id,
                     })
 
@@ -636,6 +651,7 @@ def send_payment_reminders_to_paid_students(
         'failed': failed_count,
         'skipped': skipped_count,
         'skipped_mahalla': skipped_mahalla_count,
+        'skipped_no_phone': skipped_no_phone_count,
         'dry_run': dry_run,
         'details': details,
     }
@@ -747,16 +763,19 @@ def send_test_payment_reminder(
             sent_by=sent_by,
         )
 
+        include_link = bool(getattr(settings, 'SMS_INCLUDE_PAYMENT_LINK', False))
         return {
             'success': res['success'],
             'status': log_status,
             'test_phone': cleaned_phone,
             'student_id': student.id,
             'student_name': f"{student.first_name} {student.last_name}",
-            'payment_url': student.payment_url,
+            'payment_url': student.payment_url if include_link else '',
+            'include_payment_link': include_link,
             'message': msg_text,
             'message_id': res.get('message_id', ''),
             'error': res.get('error', ''),
+            'response_data': res.get('response', {}),
         }
     except Exception as exc:
         logger.exception("send_test_payment_reminder xatoligi: %s", exc)

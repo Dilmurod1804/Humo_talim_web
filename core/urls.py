@@ -9,12 +9,15 @@ urlpatterns = [
     path('admin-login/', auth_views.admin_login, name='admin_login'),
     path('admin-logout/', auth_views.admin_logout, name='admin_logout'),
 
-    # ── Filiallar boshqaruvi (branch_views) ──────────────────────────────────
+    # ── Filiallar va Filial Direktorlari boshqaruvi (branch_views) ───────────
     path('admin/branches/', branch_views.admin_branches_list, name='admin_branches_list'),
     path('admin/branches/create/', branch_views.admin_branch_create, name='admin_branch_create'),
     path('admin/branches/<int:id>/edit/', branch_views.admin_branch_edit, name='admin_branch_edit'),
     path('admin/branches/<int:id>/toggle/', branch_views.admin_branch_toggle_active, name='admin_branch_toggle_active'),
     path('admin/branches/switch/', branch_views.admin_branch_switch, name='admin_branch_switch'),
+    path('admin/branches/directors/create/', branch_views.admin_branch_director_create, name='admin_branch_director_create'),
+    path('admin/branches/directors/<int:id>/edit/', branch_views.admin_branch_director_edit, name='admin_branch_director_edit'),
+    path('admin/branches/directors/<int:id>/toggle/', branch_views.admin_branch_director_toggle, name='admin_branch_director_toggle'),
 
     # ── Admin Panel: Guruhlar, O'quvchilar, Davomat, Arxiv (student_views) ───
     path('admin/dashboard/', student_views.admin_dashboard, name='admin_dashboard'),

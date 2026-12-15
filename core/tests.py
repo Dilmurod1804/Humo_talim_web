@@ -2506,7 +2506,7 @@ class SmsPaymentReminderAndPublicPaymentTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Imtiyozli (Mahalla)")
 
-    @override_settings(TEST_SMS_PHONE='+998901234567', SMS_ENABLED=False)
+    @override_settings(TEST_SMS_PHONE='+998901234567', SMS_ENABLED=False, SMS_INCLUDE_PAYMENT_LINK=True)
     def test_send_test_payment_reminder_strictly_to_test_phone(self):
         """Sinov SMS faqat TEST_SMS_PHONE ga yuboriladi va to'lov havolasini o'z ichiga oladi."""
         from core.eskiz_service import send_test_payment_reminder
@@ -2579,6 +2579,7 @@ class SmsPaymentReminderAndPublicPaymentTests(TestCase):
         self.assertTrue(data_bulk['success'])
         self.assertIn('summary', data_bulk)
 
+    @override_settings(SMS_INCLUDE_PAYMENT_LINK=True)
     def test_custom_template_placeholders_and_auto_payment_link(self):
         """Maxsus shablon dinamik placeholderlarni almashtirishi va to'lov havolasini avtomatik qo'shishi kerak."""
         from core.sms_service import build_tuition_reminder_text
@@ -2597,7 +2598,7 @@ class SmsPaymentReminderAndPublicPaymentTests(TestCase):
         self.assertIn(self.paid_student.payment_url, result)
         self.assertIn("To'lov havolasi:", result)
 
-    @override_settings(TEST_SMS_PHONE='+998901234567', SMS_ENABLED=False)
+    @override_settings(TEST_SMS_PHONE='+998901234567', SMS_ENABLED=False, SMS_INCLUDE_PAYMENT_LINK=True)
     def test_custom_message_sent_to_test_sms(self):
         """Admin tahrirlagan custom_message sinov SMS rejimiga to'liq yetib borishi kerak."""
         from core.models import SMSLog
@@ -2617,7 +2618,7 @@ class SmsPaymentReminderAndPublicPaymentTests(TestCase):
         self.assertIn('450 000', log.message)
         self.assertIn(self.paid_student.payment_url, log.message)
 
-    @override_settings(SMS_ENABLED=False)
+    @override_settings(SMS_ENABLED=False, SMS_INCLUDE_PAYMENT_LINK=True)
     def test_custom_message_sent_to_bulk_sms(self):
         """Admin tahrirlagan custom_message ommaviy SMS rejimida har bir o'quvchiga o'z ma'lumotlari bilan borishi kerak."""
         from core.models import SMSLog
@@ -2638,7 +2639,7 @@ class SmsPaymentReminderAndPublicPaymentTests(TestCase):
         self.assertIn('450 000', log.message)
         self.assertIn(self.paid_student.payment_url, log.message)
 
-    @override_settings(SMS_ENABLED=False)
+    @override_settings(SMS_ENABLED=False, SMS_INCLUDE_PAYMENT_LINK=True)
     def test_per_group_sms_strictly_targets_unpaid_debtors_in_group(self):
         """Guruh bo'yicha SMS yuborilganda faqat shu guruhdagi to'lamagan qarzdorlar olinadi;
         to'laganlar, mahalla o'quvchilari va boshqa guruh o'quvchilari mutlaqo kiritilmaydi."""
@@ -3318,6 +3319,7 @@ class PaymentRequestAndMonitoringTests(TestCase):
         pr.refresh_from_db()
         self.assertEqual(pr.status, 'rejected')
 
+    @override_settings(SMS_INCLUDE_PAYMENT_LINK=True)
     def test_sms_custom_template_does_not_duplicate_payment_url(self):
         """Shablonda {payment_url} yoki havola bo'lganda ortiqcha takroriy havola qo'shilmasligi kerak."""
         from core.sms_service import build_tuition_reminder_text
@@ -4088,6 +4090,275 @@ class GroupTimeslotAndStudentTransferTests(TestCase):
 
         self.st1.refresh_from_db()
         self.assertEqual(self.st1.time_slot_id, self.ts_a1.id)
+
+
+class BranchDirectorAndIsolationSecurityTests(TestCase):
+    """
+    1. Global Admin tomonidan Filial Direktori yaratish, tahrirlash, parol reset qilish va bloklash.
+    2. Filial Direktori login qilganda faqat o'z filial paneliga yo'naltirilishi, session qulflanishi.
+    3. Middleware (`BranchIsolationMiddleware`) va IDOR himoyasi (403 Forbidden).
+    """
+
+    def setUp(self):
+        from core.models import AdvanceRequest, Branch, FaceIDLog, TemporaryStudent
+
+        self.Branch = Branch
+        self.FaceIDLog = FaceIDLog
+        self.TemporaryStudent = TemporaryStudent
+        self.AdvanceRequest = AdvanceRequest
+
+        self.branch_a = Branch.objects.create(name="Chilonzor Filiali", code="sec-chilonzor", is_active=True)
+        self.branch_b = Branch.objects.create(name="Yunusobod Filiali", code="sec-yunusobod", is_active=True)
+
+        self.global_admin = CustomUser.objects.create_superuser(
+            username='sec_global_boss', email='boss@humotalim.uz', password='BossPassword123'
+        )
+        self.global_admin.role = 'admin'
+        self.global_admin.branch = None
+        self.global_admin.save(update_fields=['role', 'branch'])
+
+        # Branch B xodimlari va ma'lumotlari (IDOR testi uchun)
+        self.teacher_b_user = CustomUser.objects.create_user(
+            username='sec_teacher_b', password='TPass123', role='teacher', branch=self.branch_b
+        )
+        self.teacher_b = Teacher.objects.create(
+            user=self.teacher_b_user,
+            branch=self.branch_b,
+            first_name='Bekzod',
+            last_name='Yunusov',
+            generated_login='sec_teacher_b',
+            generated_password='TPass123',
+        )
+        self.temp_b = TemporaryStudent.objects.create(
+            first_name='Temur', last_name='Boshqafilial', phone_1='+998901119988', branch=self.branch_b
+        )
+        self.advance_b = AdvanceRequest.objects.create(
+            user=self.teacher_b_user, amount=Decimal('200000'), month=date.today().strftime('%Y-%m'), status='pending'
+        )
+        self.face_log_b = FaceIDLog.objects.create(
+            user=self.teacher_b_user, date=date.today(), status='on_time', is_late=False
+        )
+
+    def test_global_admin_director_crud_password_reset_and_block(self):
+        """Global Admin filial direktorini yaratishi, parolini reset qilishi va bloklashi mumkin."""
+        self.client.force_login(self.global_admin)
+
+        # 1. Yaratish
+        resp_create = self.client.post(reverse('admin_branch_director_create'), {
+            'first_name': 'Akmal',
+            'last_name': 'Chilonzorov',
+            'phone': '+998901234500',
+            'username': 'dir_chilonzor',
+            'password': 'InitPass123',
+            'branch_id': str(self.branch_a.id),
+            'is_active': '1',
+        })
+        self.assertEqual(resp_create.status_code, 302)
+
+        dir_user = CustomUser.objects.filter(username='dir_chilonzor').first()
+        self.assertIsNotNone(dir_user)
+        self.assertEqual(dir_user.role, 'manager')
+        self.assertEqual(dir_user.branch_id, self.branch_a.id)
+        self.assertTrue(dir_user.check_password('InitPass123'))
+        self.assertTrue(dir_user.is_active)
+
+        mgr_prof = Manager.objects.filter(user=dir_user).first()
+        self.assertIsNotNone(mgr_prof)
+        self.assertEqual(mgr_prof.branch_id, self.branch_a.id)
+
+        # 2. Tahrirlash va parolni reset qilish
+        resp_edit = self.client.post(reverse('admin_branch_director_edit', args=[mgr_prof.id]), {
+            'first_name': 'Akmalbek',
+            'last_name': 'Chilonzorov',
+            'phone': '+998909998877',
+            'username': 'dir_chilonzor',
+            'branch_id': str(self.branch_a.id),
+            'new_password': 'NewStrongPass999',
+            'is_active': '1',
+        })
+        self.assertEqual(resp_edit.status_code, 302)
+        dir_user.refresh_from_db()
+        self.assertFalse(dir_user.check_password('InitPass123'))
+        self.assertTrue(dir_user.check_password('NewStrongPass999'))
+
+        # 3. Bloklash (toggle) -> login qila olmasligi kerak
+        resp_toggle = self.client.post(reverse('admin_branch_director_toggle', args=[mgr_prof.id]))
+        self.assertEqual(resp_toggle.status_code, 302)
+        dir_user.refresh_from_db()
+        self.assertFalse(dir_user.is_active)
+
+        self.client.logout()
+        resp_blocked = self.client.post(reverse('manager_login'), {
+            'login': 'dir_chilonzor',
+            'password': 'NewStrongPass999',
+        })
+        self.assertEqual(resp_blocked.status_code, 200)
+        self.assertContains(resp_blocked, "bloklangan")
+
+    def test_branch_director_login_lock_middleware_and_idor_blocks(self):
+        """Filial direktori login qilganda o'z filialiga qulflanadi va boshqa filial/global URL larda 403 oladi."""
+        dir_user = CustomUser.objects.create_user(
+            username='dir_locked_a', password='DirPass123', role='manager', branch=self.branch_a,
+            first_name='Dilnoza', last_name='Karimova',
+        )
+        Manager.objects.create(
+            user=dir_user, branch=self.branch_a, first_name='Dilnoza', last_name='Karimova',
+            generated_login='dir_locked_a', generated_password='***',
+        )
+
+        # 1. Login (/admin-login/ orqali ham kirsa faqat manager_dashboard ga yo'naltiriladi!)
+        resp_login = self.client.post(reverse('admin_login'), {
+            'login': 'dir_locked_a',
+            'password': 'DirPass123',
+        })
+        self.assertRedirects(resp_login, reverse('manager_dashboard'))
+        self.assertEqual(self.client.session.get('active_branch_id'), self.branch_a.id)
+        self.assertEqual(self.client.session.get('selected_branch_id'), self.branch_a.id)
+
+        # 2. Navbar da branch switcher va "Filiallar" menyusi mutlaqo ko'rinmasligi kerak
+        resp_mgr = self.client.get(reverse('manager_dashboard'))
+        self.assertEqual(resp_mgr.status_code, 200)
+        self.assertNotContains(resp_mgr, 'id="branchSwitcherDropdown"')
+        self.assertNotContains(resp_mgr, reverse('admin_branches_list'))
+        self.assertContains(resp_mgr, 'Chilonzor Filiali')
+
+        # 3. Middleware: ?branch_id=B, ?branch=B, ?branch=all, POST branch_id=B, /admin/branches/, switch_branch -> 403!
+        self.assertEqual(self.client.get(reverse('manager_dashboard') + f'?branch_id={self.branch_b.id}').status_code, 403)
+        self.assertEqual(self.client.get(reverse('manager_dashboard') + f'?branch={self.branch_b.id}').status_code, 403)
+        self.assertEqual(self.client.get(reverse('manager_dashboard') + '?branch=all').status_code, 403)
+        self.assertEqual(self.client.post(reverse('admin_group_create'), {'name': 'Hack Group', 'branch_id': str(self.branch_b.id)}).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin_branches_list')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin_branch_switch') + f'?branch={self.branch_b.id}').status_code, 403)
+
+        # 4. IDOR himoyasi: Branch B dagi FaceIDLog, Teacher schedule, TempStudent, Chat, AdvanceRequest -> 403 / ko'rinmaydi!
+        resp_face = self.client.get(reverse('admin_face_id_logs'))
+        self.assertEqual(resp_face.status_code, 200)
+        self.assertNotContains(resp_face, 'Bekzod Yunusov')
+
+        self.assertEqual(self.client.get(reverse('admin_teacher_schedule_api', args=[self.teacher_b.id])).status_code, 403)
+        self.assertEqual(self.client.post(reverse('admin_temp_student_delete', args=[self.temp_b.id])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin_chat_detail', args=[self.teacher_b.id])).status_code, 403)
+        self.assertEqual(
+            self.client.post(reverse('admin_advance_action', args=[self.advance_b.id]), {'action': 'approve'}).status_code,
+            403,
+        )
+        self.assertTrue(self.TemporaryStudent.objects.filter(id=self.temp_b.id).exists())
+
+
+class SmsNoPaymentLinkAndErrorReportingTests(TestCase):
+    """
+    1. SMS_INCLUDE_PAYMENT_LINK=False bo'lganda SMS matnida havola ham, "To'lov havolasi:" ham bo'lmasligi.
+    2. GSM-7 diakritik tozalash (ŏ, ç, ş, ʼ -> o', ch, sh, ').
+    3. Bulk SMS xulosa xabarida skipped / skipped_no_phone emas, faqat haqiqiy status=='failed' Eskiz API xatoligi chiqishi.
+    """
+
+    def setUp(self):
+        self.admin_user = CustomUser.objects.create_superuser('sms_cfg_admin', 'sms@humo.uz', 'AdminPass123')
+        self.admin_user.role = 'admin'
+        self.admin_user.save(update_fields=['role'])
+
+        self.t_user = CustomUser.objects.create_user(username='sms_cfg_t', password='Pass123', role='teacher')
+        self.teacher = Teacher.objects.create(
+            user=self.t_user, first_name='Umar', last_name='Aliyev',
+            generated_login='sms_cfg_t', generated_password='Pass123',
+        )
+        self.group = Group.objects.create(name='Ingliz tili', subject='Ingliz tili', teacher=self.teacher)
+        self.ts = TimeSlot.objects.create(group=self.group, days='Dush-Chor-Jum', start_time='09:00', end_time='11:00')
+        self.student = Student.objects.create(
+            first_name='Sardor', last_name='Tolibov', phone_1='+998901234455',
+            time_slot=self.ts, payment_rate=400000, student_type='paid', is_local=False,
+        )
+
+    @override_settings(SMS_INCLUDE_PAYMENT_LINK=False)
+    def test_sms_text_excludes_payment_link_and_sanitizes_gsm7(self):
+        """SMS_INCLUDE_PAYMENT_LINK=False bo'lganda URL ham, 'To'lov havolasi:' ham qo'shilmaydi; diakritiklar tozalanadi."""
+        from core.sms_service import build_tuition_reminder_text
+
+        default_msg = build_tuition_reminder_text(self.student, month_str='2026-12')
+        self.assertNotIn('/pay/', default_msg)
+        self.assertNotIn('http://', default_msg)
+        self.assertNotIn('https://', default_msg)
+        self.assertNotIn("To'lov havolasi", default_msg)
+        self.assertIn('Sardor Tolibov', default_msg)
+
+        # Maxsus shablonda {payment_url} va diakritik belgilar (ŏ, ç, ş, ʼ) bo'lsa ham tozalanishi shart
+        custom_tpl = "Hurmatli ota-ona! {student_name} uҫun tŏlov ʼ {month} oyi: {amount} sŏm. şunday: {payment_url}"
+        custom_msg = build_tuition_reminder_text(self.student, month_str='2026-12', custom_template=custom_tpl)
+        self.assertNotIn('/pay/', custom_msg)
+        self.assertNotIn('ŏ', custom_msg)
+        self.assertNotIn('ş', custom_msg)
+        self.assertNotIn('ʼ', custom_msg)
+        self.assertIn("to'lov", custom_msg)
+        self.assertIn("shunday", custom_msg)
+
+    @override_settings(SMS_INCLUDE_PAYMENT_LINK=True)
+    def test_sms_text_includes_payment_link_when_enabled(self):
+        """SMS_INCLUDE_PAYMENT_LINK=True qilinganda to'lov havolasi qayta ulanadi."""
+        from core.sms_service import build_tuition_reminder_text
+
+        msg = build_tuition_reminder_text(self.student, month_str='2026-12')
+        self.assertIn(self.student.payment_url, msg)
+        self.assertIn("To'lov havolasi:", msg)
+
+    @override_settings(SMS_INCLUDE_PAYMENT_LINK=False)
+    def test_bulk_sms_summary_reports_real_eskiz_failed_reason_not_skipped(self):
+        """Bulk SMS xulosasida skipped_no_phone emas, aynan status=='failed' dagi eng ko'p Eskiz API xatosi chiqishi shart."""
+        from unittest import mock
+
+        fake_summary = {
+            'month': '2026-12',
+            'total_paid_students': 5,
+            'sent': 0,
+            'failed': 3,
+            'skipped': 2,
+            'skipped_mahalla': 0,
+            'skipped_no_phone': 1,
+            'dry_run': False,
+            'details': [
+                {'student_id': 1, 'status': 'skipped_no_phone', 'error': "Telefon raqami bo'sh yoki noto'g'ri formatda"},
+                {'student_id': 2, 'status': 'skipped', 'error': "2026-12 oyida allaqachon eslatma yuborilgan"},
+                {'student_id': 3, 'status': 'failed', 'error': "Eskiz moderatsiya rad etdi: shablon tasdiqlanmagan", 'response_data': {'message': 'Template not approved'}},
+                {'student_id': 4, 'status': 'failed', 'error': "Eskiz moderatsiya rad etdi: shablon tasdiqlanmagan", 'response_data': {'message': 'Template not approved'}},
+                {'student_id': 5, 'status': 'failed', 'error': "HTTP 502 Bad Gateway", 'response_data': {}},
+            ],
+        }
+
+        self.client.force_login(self.admin_user)
+        with mock.patch('core.eskiz_service.send_payment_reminders_to_paid_students', return_value=fake_summary):
+            resp = self.client.post(
+                reverse('admin_send_payment_reminders'),
+                {'action': 'bulk', 'month': '2026-12'},
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['error'], "Eskiz moderatsiya rad etdi: shablon tasdiqlanmagan")
+        self.assertIn("Eskiz moderatsiya rad etdi: shablon tasdiqlanmagan", data['message'])
+        self.assertNotIn("Xatolik sababi: Telefon raqami", data['message'])
+        self.assertNotIn("shaxsiy to'lov havolasi bilan", data['message'])
+
+
+class AvatarFallbackTemplateTests(TestCase):
+    """Avatar 404 onerror fallback funksiyasi va shablon integratsiyasi testi."""
+
+    def test_avatar_fallback_present_in_key_templates(self):
+        import os
+        from django.conf import settings as dj_settings
+
+        tpl_root = os.path.join(dj_settings.BASE_DIR, 'templates')
+        with open(os.path.join(tpl_root, 'base.html'), encoding='utf-8') as f:
+            self.assertIn('function humoAvatarFallback(', f.read())
+
+        for fname in ('admin_face_id_logs.html', 'manager_dashboard.html', 'admin_dashboard.html'):
+            with open(os.path.join(tpl_root, fname), encoding='utf-8') as f:
+                content = f.read()
+                self.assertIn('humoAvatarFallback(', content, f"{fname} da humoAvatarFallback topilmadi")
+
+        with open(os.path.join(tpl_root, 'teacher_dashboard.html'), encoding='utf-8') as f:
+            content = f.read()
+            self.assertIn('onerror=', content)
+            self.assertIn('#eff6ff', content)
+
 
 
 

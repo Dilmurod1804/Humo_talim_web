@@ -12,6 +12,7 @@ Foydalanish:
     python manage.py send_paid_student_reminders --check-token
     python manage.py send_paid_student_reminders --test-phone 998901234567
 """
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 from core.eskiz_service import (
@@ -90,11 +91,13 @@ class Command(BaseCommand):
             self.stdout.write("TEST_SMS_PHONE raqamiga sinov to'lov eslatmasi yuborilmoqda...")
             res = send_test_payment_reminder(month_str=options.get('month'))
             if res['success']:
+                include_link = bool(getattr(settings, 'SMS_INCLUDE_PAYMENT_LINK', False))
+                link_line = f"To'lov havolasi: {res['payment_url']}\n" if (include_link and res.get('payment_url')) else ""
                 self.stdout.write(self.style.SUCCESS(
                     f"[{res['status'].upper()}] Sinov SMS yuborildi!\n"
                     f"Raqam: {res['test_phone']}\n"
                     f"O'quvchi: {res['student_name']}\n"
-                    f"To'lov havolasi: {res['payment_url']}\n"
+                    f"{link_line}"
                     f"Xabar: {res['message']}"
                 ))
             else:
@@ -161,6 +164,8 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.SUCCESS(f" - {tag} {name} ({grp}) | Tel: {ph} -> Yuborildi"))
             elif st == 'skipped':
                 self.stdout.write(self.style.WARNING(f" - [SKIPPED] {name} ({grp}) -> Avval eslatma yuborilgan"))
+            elif st in ('skipped_no_phone', 'no_phone'):
+                self.stdout.write(self.style.WARNING(f" - [NO PHONE] {name} ({grp}) -> Telefon raqami yo'q"))
             elif st == 'skipped_mahalla':
                 self.stdout.write(self.style.NOTICE(f" - [MAHALLA SKIP] {name} ({grp}) -> Mahalla o'quvchisi (SMS yuborilmaydi)"))
             else:

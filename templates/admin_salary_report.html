@@ -19,14 +19,14 @@
             style="background:linear-gradient(135deg,#10b981,#059669); border:none;">
             <i class="bi bi-file-earmark-excel-fill me-1"></i> Excelga Yuklash
         </a>
-        <a href="{% url 'admin_face_id_logs' %}" class="btn btn-outline-light rounded-pill px-3 fw-semibold">
+        <a href="{% url 'admin_face_id_logs' %}" class="btn btn-outline-primary rounded-pill px-3 fw-semibold">
             <i class="bi bi-person-bounding-box me-1"></i> Face ID Jurnali
         </a>
     </div>
 </div>
 
 <!-- ══════ OYNI TANLASH VA 10-SANA ESLATMASI ══════ -->
-<div class="glass-card p-3 mb-4" style="background: rgba(255,255,255,0.2); border: 1.5px solid rgba(255,255,255,0.35);">
+<div class="glass-card p-3 mb-4" style="background: #ffffff; border: 1.5px solid #dbeafe;">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
         <form method="get" class="d-flex align-items-center gap-2 m-0">
             <label class="text-white fw-bold small mb-0"><i class="bi bi-calendar-month me-1"></i>Hisobot Oyi:</label>
@@ -35,7 +35,7 @@
                 value="{{ current_month }}" onchange="this.form.submit()" style="width: auto;">
         </form>
         <div
-            class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-40 rounded-pill px-3 py-2 small">
+            class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 small">
             <i class="bi bi-bell-fill me-1"></i> Eslatma: Oylik maoshlar har oyning 10-sanasigacha to'lanadi
         </div>
     </div>
@@ -63,17 +63,17 @@
     </div>
     <div class="col-6 col-lg-2">
         <div class="glass-card p-3 text-center h-100"
-            style="background:rgba(255,255,255,0.95); border-top: 3px solid #f59e0b;">
-            <div class="text-warning small fw-bold mb-1">
+            style="background:rgba(255,255,255,0.95); border-top: 3px solid #2563eb;">
+            <div class="text-primary small fw-bold mb-1">
                 <i class="bi bi-cash-coin me-1"></i> Jami Avanslar
             </div>
-            <h5 class="fw-black text-warning mb-0">-{{ total_advances_center|floatformat:0 }}</h5>
+            <h5 class="fw-black text-primary mb-0">-{{ total_advances_center|floatformat:0 }}</h5>
             <small class="text-muted">ushlab qolindi</small>
         </div>
     </div>
     <div class="col-6 col-lg-2">
         <div class="glass-card p-3 text-center h-100"
-            style="background:rgba(255,255,255,0.95); border-top: 3px solid #6366f1;">
+            style="background:rgba(255,255,255,0.95); border-top: 3px solid #2563eb;">
             <div class="text-primary small fw-semibold mb-1">
                 <i class="bi bi-gift-fill me-1"></i> Jami Bonuslar
             </div>
@@ -124,12 +124,13 @@
                     <td class="ps-4">
                         <div class="d-flex align-items-center gap-3">
                             {% if r.staff.photo %}
-                            <img src="{{ r.staff.photo.url }}" alt="Photo"
-                                style="width: 44px; height: 44px; border-radius: 12px; object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+                            <img src="{{ r.staff.photo.url }}" alt="{{ r.staff.first_name }} {{ r.staff.last_name }}"
+                                onerror="humoAvatarFallback(this, '{{ r.staff.first_name|slice:':1'|escapejs }}{{ r.staff.last_name|slice:':1'|escapejs }}')"
+                                style="width: 44px; height: 44px; border-radius: 12px; object-fit: cover; border: 1.5px solid #bfdbfe; box-shadow: 0 1px 3px rgba(15,23,42,0.08);">
                             {% else %}
                             <div
-                                style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #4f46e5, #06b6d4); color:#fff; display: flex; align-items: center; justify-content: center; font-weight: bold;">
-                                {{ r.staff.first_name|slice:":1" }}{{ r.staff.last_name|slice:":1" }}
+                                style="width: 44px; height: 44px; border-radius: 12px; background: #eff6ff; color:#1d4ed8; border: 1.5px solid #bfdbfe; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                                {{ r.staff.first_name|slice:":1"|upper }}{{ r.staff.last_name|slice:":1"|upper }}
                             </div>
                             {% endif %}
                             <div>
@@ -183,8 +184,8 @@
 
                     <td>
                         {% if r.total_advance_amount > 0 %}
-                        <div class="fw-bold text-warning">-{{ r.total_advance_amount|floatformat:0 }} so'm</div>
-                        <small class="badge bg-warning bg-opacity-10 text-dark rounded-pill px-2 py-0"
+                        <div class="fw-bold text-primary">-{{ r.total_advance_amount|floatformat:0 }} so'm</div>
+                        <small class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0"
                             style="font-size:0.7rem;">{{ r.advances|length }} ta avans</small>
                         {% else %}
                         <span class="text-muted small">0 so'm</span>

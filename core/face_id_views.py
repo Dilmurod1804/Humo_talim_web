@@ -27,6 +27,7 @@ from .branch_utils import (
     apply_branch_filter,
     enforce_branch_access,
     get_active_branch,
+    get_user_branch_id,
     get_user_locked_branch,
     resolve_target_branch_for_create,
 )
@@ -356,6 +357,8 @@ def admin_teacher_edit(request, id):
 def admin_teacher_schedule_api(request, id):
     """O'qituvchining 7 kunlik ish jadvalini JSON formatida qaytaradi."""
     teacher = get_object_or_404(Teacher, id=id)
+    if not enforce_branch_access(request, teacher.branch_id):
+        return JsonResponse({'success': False, 'message': "Boshqa filial o'qituvchisi jadvaliga kirish taqiqlangan!"}, status=403)
     weekly = teacher.get_full_weekly_schedule()
     data = []
     for item in weekly:
@@ -380,6 +383,8 @@ def admin_teacher_schedule_api(request, id):
 def admin_teacher_schedule_save(request, id):
     """Admin yoki Menejer tomonidan o'qituvchining haftalik yoki kunlik grafigini modal / AJAX orqali tezkor saqlash."""
     teacher = get_object_or_404(Teacher, id=id)
+    if not enforce_branch_access(request, teacher.branch_id):
+        return JsonResponse({'success': False, 'message': "Boshqa filial o'qituvchisi jadvalini o'zgartirish taqiqlangan!"}, status=403)
     if request.method != 'POST':
         return JsonResponse({'success': False, 'message': "Faqat POST so'rovi qabul qilinadi"}, status=405)
 
@@ -498,9 +503,49 @@ def admin_manager_create(request):
 
         branch_id_raw = request.POST.get('branch_id', '').strip()
         target_branch = Branch.objects.filter(id=int(branch_id_raw)).first() if branch_id_raw.isdigit() else resolve_target_branch_for_create(request)
+        if not target_branch:
+            messages.error(request, "Filialni tanlash majburiy!")
+            return render(request, 'admin_manager_create.html', {
+                'default_fine_rate': settings_obj.default_late_fine_rate,
+                'default_start_time': settings_obj.default_work_start_time,
+                'default_end_time': settings_obj.default_work_end_time,
+                'branches': branches,
+                'default_branch': default_branch,
+            })
 
-        login_str, pwd_str = _generate_staff_credentials('m', first_name)
-        user = CustomUser.objects.create_user(username=login_str, password=pwd_str, role='manager', branch=target_branch)
+        custom_username = request.POST.get('username', '').strip()
+        custom_password = request.POST.get('password', '').strip()
+        is_active_val = request.POST.get('is_active', '1') in ('1', 'on', 'true', True)
+
+        if custom_username:
+            if CustomUser.objects.filter(username__iexact=custom_username).exists():
+                messages.error(request, f"'{custom_username}' logini band! Boshqa login kiriting.")
+                return render(request, 'admin_manager_create.html', {
+                    'default_fine_rate': settings_obj.default_late_fine_rate,
+                    'default_start_time': settings_obj.default_work_start_time,
+                    'default_end_time': settings_obj.default_work_end_time,
+                    'branches': branches,
+                    'default_branch': target_branch,
+                    'first_name': first_name,
+                    'last_name': last_name,
+                    'phone': phone,
+                })
+            auto_login, auto_pwd = _generate_staff_credentials('m', first_name)
+            login_str = custom_username
+            pwd_str = custom_password if custom_password else auto_pwd
+        else:
+            login_str, auto_pwd = _generate_staff_credentials('m', first_name)
+            pwd_str = custom_password if custom_password else auto_pwd
+
+        user = CustomUser.objects.create_user(
+            username=login_str,
+            password=pwd_str,
+            first_name=first_name,
+            last_name=last_name,
+            role='manager',
+            branch=target_branch,
+            is_active=is_active_val,
+        )
 
         salary_val = _safe_decimal(monthly_salary, '0') if is_admin_user(request) else Decimal('0')
         fine_rate_val = (
@@ -514,12 +559,13 @@ def admin_manager_create(request):
             last_name=last_name,
             phone=phone,
             generated_login=login_str,
-            generated_password=pwd_str,
+            generated_password='***' if custom_password else pwd_str,
             monthly_salary=salary_val,
             late_fine_rate=fine_rate_val,
             work_start_time=work_start_time or '09:00',
             work_end_time=work_end_time or '18:00',
             photo=opt_photo,
+            is_active=is_active_val,
         )
         if manager.photo:
             sync_staff_face_embedding(manager)
@@ -556,8 +602,18 @@ def admin_manager_edit(request, id):
                 branch_id_raw = request.POST.get('branch_id', '').strip()
                 if branch_id_raw.isdigit():
                     manager.branch = Branch.objects.filter(id=int(branch_id_raw)).first()
-                elif branch_id_raw == '':
-                    manager.branch = None
+            if 'username' in request.POST:
+                new_username = request.POST.get('username', '').strip()
+                if new_username and new_username != manager.user.username:
+                    if CustomUser.objects.filter(username__iexact=new_username).exclude(id=manager.user_id).exists():
+                        messages.error(request, f"'{new_username}' logini boshqa foydalanuvchi tomonidan band qilingan!")
+                        return render(request, 'admin_manager_edit.html', {'manager': manager, 'branches': branches})
+                    manager.user.username = new_username
+                    manager.generated_login = new_username
+            if 'is_active_present' in request.POST:
+                active_flag = request.POST.get('is_active') in ('1', 'on', 'true', True)
+                manager.is_active = active_flag
+                manager.user.is_active = active_flag
         manager.work_start_time = request.POST.get('work_start_time', '09:00').strip() or '09:00'
         manager.work_end_time = request.POST.get('work_end_time', '18:00').strip() or '18:00'
 
@@ -579,8 +635,11 @@ def admin_manager_edit(request, id):
         new_password = request.POST.get('new_password', '').strip()
         if new_password:
             manager.user.set_password(new_password)
-            manager.user.save()
-            manager.generated_password = new_password
+            manager.generated_password = '***'
+        manager.user.first_name = manager.first_name
+        manager.user.last_name = manager.last_name
+        manager.user.branch = manager.branch
+        manager.user.save()
 
         manager.save()
         if photo_file or (manager.photo and not manager.has_face_embedding):
@@ -610,7 +669,8 @@ def admin_manager_delete(request, id):
 
 @admin_required
 def admin_face_id_logs(request):
-    """Barcha xodimlarning Face ID davomat jurnali (Admin va Menejer uchun)."""
+    """Barcha xodimlarning Face ID davomat jurnali (Admin va Menejer uchun — filial bo'yicha qat'iy izolyatsiyalangan)."""
+    active_branch = get_active_branch(request)
     filter_period = request.GET.get('period', 'today')
     filter_date_str = request.GET.get('date', '')
     filter_role = request.GET.get('role', 'all')
@@ -618,6 +678,12 @@ def admin_face_id_logs(request):
 
     today = date.today()
     logs_qs = FaceIDLog.objects.select_related('user').all()
+    if active_branch:
+        logs_qs = logs_qs.filter(
+            Q(user__branch=active_branch)
+            | Q(user__teacher_profile__branch=active_branch)
+            | Q(user__manager_profile__branch=active_branch)
+        )
 
     if filter_date_str:
         try:
@@ -656,16 +722,35 @@ def admin_face_id_logs(request):
         fs, has_cv = None, False
 
     staff_status_list = (
-        _serialize_staff_face_status(Manager.objects.select_related('user').all(), 'manager', 'Menejer', has_cv, fs)
-        + _serialize_staff_face_status(Teacher.objects.select_related('user').all(), 'teacher', "O'qituvchi", has_cv, fs)
+        _serialize_staff_face_status(
+            apply_branch_filter(Manager.objects.select_related('user', 'branch').all(), branch=active_branch),
+            'manager', 'Menejer', has_cv, fs,
+        )
+        + _serialize_staff_face_status(
+            apply_branch_filter(Teacher.objects.select_related('user', 'branch').all(), branch=active_branch),
+            'teacher', "O'qituvchi", has_cv, fs,
+        )
     )
     ready_staff_count = sum(1 for s in staff_status_list if s['face_detected'])
 
-    # Barcha faol xodimlar (Sababli kelmaslik modali uchun)
-    all_staff_users = list(CustomUser.objects.filter(role__in=('manager', 'teacher'), is_active=True).order_by('first_name', 'last_name'))
+    # Barcha faol xodimlar (Sababli kelmaslik modali uchun — faqat faol filial xodimlari)
+    all_staff_qs = CustomUser.objects.filter(role__in=('manager', 'teacher'), is_active=True)
+    if active_branch:
+        all_staff_qs = all_staff_qs.filter(
+            Q(branch=active_branch)
+            | Q(teacher_profile__branch=active_branch)
+            | Q(manager_profile__branch=active_branch)
+        )
+    all_staff_users = list(all_staff_qs.order_by('first_name', 'last_name'))
 
-    # Tanlangan davrdagi yoki bugungi sababli kelmasliklar ro'yxati
+    # Tanlangan davrdagi yoki bugungi sababli kelmasliklar ro'yxati (filial bo'yicha)
     exemptions_qs = StaffAbsenceExemption.objects.select_related('user', 'created_by')
+    if active_branch:
+        exemptions_qs = exemptions_qs.filter(
+            Q(user__branch=active_branch)
+            | Q(user__teacher_profile__branch=active_branch)
+            | Q(user__manager_profile__branch=active_branch)
+        )
     if filter_period == 'today':
         exemptions_qs = exemptions_qs.filter(date=today)
     elif filter_period == 'custom' and filter_date_str:
@@ -717,6 +802,8 @@ def admin_absence_exemption_create(request):
         return redirect(request.META.get('HTTP_REFERER', 'admin_face_id_logs'))
 
     target_user = get_object_or_404(CustomUser, id=user_id)
+    if not enforce_branch_access(request, get_user_branch_id(target_user)):
+        return render_403(request, "Boshqa filial xodimi uchun sababli kelmaslik kiritish taqiqlangan!")
 
     if not reason or len(reason) < 3:
         messages.error(request, "Kelmaslik sababi majburiy kiritilishi shart (kamida 3 ta belgi)!")
@@ -776,6 +863,8 @@ def admin_absence_exemption_delete(request, id):
     """Sababli kelmaslik istisnosini bekor qilish."""
     exemption = get_object_or_404(StaffAbsenceExemption, id=id)
     target_user = exemption.user
+    if not enforce_branch_access(request, get_user_branch_id(target_user)):
+        return render_403(request, "Boshqa filial xodimining sababli kelmaslik yozuvini o'chirish taqiqlangan!")
     target_date = exemption.date
     emp_name = target_user.staff_full_name if hasattr(target_user, 'staff_full_name') else target_user.username
 
@@ -1575,6 +1664,8 @@ def admin_advance_action(request, id):
         return redirect('admin_advance_list')
 
     advance = get_object_or_404(AdvanceRequest, id=id)
+    if not enforce_branch_access(request, get_user_branch_id(advance.user)):
+        return render_403(request, "Boshqa filial xodimining avans so'rovini o'zgartirish taqiqlangan!")
     action = request.POST.get('action')
     comment = request.POST.get('admin_comment', '').strip()
 
